@@ -4,19 +4,29 @@ const assert=require('node:assert/strict');
 const {EventEmitter}=require('node:events');
 const {create,browserAgent,allowed}=require('../H2I53/core/whatsapp.cjs');
 
-test('Fix02 grants persistent storage only to WhatsApp first-party origin',async()=>{
+test('Fix02 grants persistent storage only to WhatsApp first-party origin',async t=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const base=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'wa55-'));
+  t.after(()=>fs.rmSync(base,{recursive:true,force:true}));
+  const app={getPath(name){
+    assert.equal(name,'userData');
+    return path.join(base,'employees-v1','local','a'.repeat(64),'QingyunSignalPilot','pilot-primary');
+  }};
+  const session={fromPath:storagePath=>({storagePath})};
   const id='11223344-1234-1234-1234-123456789012';
   let check,request;
   class BrowserWindow extends EventEmitter {
     constructor(options){
       super();
-      assert.equal(options.webPreferences.partition,'persist:qy55-'+id);
+      assert.equal(options.webPreferences.partition,undefined);
+      const isolated=options.webPreferences.session;
+      assert.equal(path.dirname(isolated.storagePath),path.join(base,'WA55'));
       this.webContents=Object.assign(new EventEmitter(),{
-        session:{
+        session:Object.assign(isolated,{
           setUserAgent:v=>this.sessionUA=v,
           setPermissionCheckHandler:fn=>check=fn,
           setPermissionRequestHandler:fn=>request=fn
-        },
+        }),
         setUserAgent:v=>this.ua=v,setWindowOpenHandler(){}
       });
     }
@@ -30,7 +40,7 @@ test('Fix02 grants persistent storage only to WhatsApp first-party origin',async
     }
   }
   const win=create({locked:()=>false,accounts:()=>[{id,platformId:'whatsapp',label:'1'}],
-    electron:{BrowserWindow,chromeVersion:'140.0.7339.6'}});
+    electron:{app,session,BrowserWindow,chromeVersion:'140.0.7339.6'}});
   assert.deepEqual(await win.open(id),{ok:true});
   assert.equal(check({},'persistent-storage','https://web.whatsapp.com'),true);
   assert.equal(check({},'persistent-storage','https://evil.example'),false);
@@ -43,7 +53,7 @@ test('Fix02 grants persistent storage only to WhatsApp first-party origin',async
   request({},'media',v=>granted=v,{requestingUrl:'https://web.whatsapp.com/'});
   assert.equal(granted,false);
 });
-test('Fix02 preserves existing account partition and only removes Electron token from UA',()=>{
+test('Fix02 checks the WhatsApp origin and Chromium UA',()=>{
   assert.equal(browserAgent('140.0.7339.6').includes('Electron'),false);
   assert.match(browserAgent('140.0.7339.6'),/Chrome\/140\.0\.7339\.6/);
   assert.equal(allowed('https://web.whatsapp.com/path'),true);
