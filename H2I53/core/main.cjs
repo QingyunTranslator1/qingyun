@@ -13,7 +13,7 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
   function state(platform='signal',id=active()?.id) {
     return {...service.status(),revision,active:true,rules:prefs.read(platform,id)};
   }
-  const waState=id=>state('whatsapp',id);
+  const waState=id=>({...state('whatsapp',id),shown:web.shown(id)});
   function notify(contents,off=false) {
     revision++;
     web.notify(waState);
@@ -67,8 +67,10 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
       const id=web.identify(event);
       if(!id) return {error:true};
       if(request.action==='state') return waState(id);
-      const current=()=>request.revision===revision && web.identify(event)===id;
-      if(!current() || !web.focused(id)) return {error:true};
+      const sending=request.action==='confirm'||request.direction==='draft';
+      const current=()=>request.revision===revision && web.identify(event)===id &&
+        web.shown(id) && (!sending||web.focused(id));
+      if(!current()) return {inactive:true};
       if(request.action==='confirm') return {ok:service.status().engine!=='off'};
       if(request.action!=='translate'||waState(id).rules[request.direction]!==true) return {skip:true};
       return await service.translate('wa/'+id,request,current);

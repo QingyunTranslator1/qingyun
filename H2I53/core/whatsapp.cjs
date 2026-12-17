@@ -68,6 +68,7 @@ function create({locked,accounts,electron}) {
   let host,visible;
   function detach(){
     if(visible && !host.isDestroyed())host.contentView.removeChildView(visible);
+    if(visible&&!visible.webContents.isDestroyed())visible.webContents.send('qy55:visible',false);
     visible=undefined;
   }
   function close(id){
@@ -96,6 +97,7 @@ function create({locked,accounts,electron}) {
     if(!visible){
       host.contentView.addChildView(view);
       visible=view;
+      view.webContents.send('qy55:visible',true);
     }
     return {ok:true};
   }
@@ -177,7 +179,7 @@ function create({locked,accounts,electron}) {
     for(const [id,w] of views) if(!w.webContents.isDestroyed()&&allowed(w.webContents.getURL()))
       w.webContents.send('qy55:state',locked()?{active:false}:state(id));
   }
-  return {open,layout,close,identify,notify,focused:id=>Boolean(visible&&views.get(id)===visible&&visible.webContents.isFocused())};
+  const shown=id=>Boolean(visible&&views.get(id)===visible&&!host.isDestroyed()&&host.isVisible()&&!host.isMinimized());
+  return {open,layout,close,identify,notify,shown,focused:id=>Boolean(visible&&views.get(id)===visible&&visible.webContents.isFocused())};
 }
 module.exports={create,allowed,browserAgent};
-

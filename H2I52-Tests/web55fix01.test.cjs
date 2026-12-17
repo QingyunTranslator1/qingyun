@@ -26,7 +26,7 @@ test('WA Fix01 sets both agents before navigation, reports HTTP failures and reu
       this.dir=dir;
       this.webContents=Object.assign(new EventEmitter(),{
         session:{setUserAgent:v=>this.sessionUA=v,setPermissionCheckHandler(){},setPermissionRequestHandler(){}},
-        isDestroyed:()=>false,loadURL:url=>this.loadURL(url),
+        send(){},isDestroyed:()=>false,loadURL:url=>this.loadURL(url),
         close:()=>this.webContents.emit('destroyed'),
         setUserAgent:v=>this.ua=v,setWindowOpenHandler(){}
       });
