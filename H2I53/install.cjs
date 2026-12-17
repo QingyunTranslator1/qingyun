@@ -15,6 +15,12 @@ function install(root) {
   }
   fs.cpSync(path.join(__dirname,'core'),path.join(root,'qingyun-shell','translate'),{recursive:true});
   fs.copyFileSync(path.join(__dirname,'ui','qy53.dom.tsx'),path.join(root,'ts','qy53.dom.tsx'));
+  const voice=fs.readFileSync(path.join(__dirname,'ui','voice.ts'),'utf8');
+  fs.appendFileSync(path.join(root,'ts','qy53.dom.tsx'),'\n'+voice+"\nconnectVoice(audio=>invoke({action:'voice',audio,revision:state.revision,generation:state.generation}));\n");
+  fs.appendFileSync(path.join(root,'qingyun-shell','translate','web-preload.cjs'),
+    "\nif(process.isMainFrame && location.origin==='https://web.whatsapp.com'){\n"+
+    require('node:module').stripTypeScriptTypes(voice)+
+    "\nconnectVoice(async audio=>{const s=await ipcRenderer.invoke('qy55:web',{action:'state'});return ipcRenderer.invoke('qy55:web',{action:'voice',audio,revision:s.revision,generation:s.generation})});}\n");
   patch('app/main.main.ts',[
     ['统一工作台 H2I.52 Fix01','统一工作台 H2I.53'],
     ['function qingyunTrustedShell(',`const qy53 = (require(join(rootDir, 'qingyun-shell','translate','main.cjs')) as {

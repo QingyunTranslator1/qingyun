@@ -14,7 +14,7 @@ const ERRORS=Object.freeze({
   PROJECT_NUMBER_MISMATCH:'Firebase 配置与项目不匹配。'
 });
 function validEmail(email){return typeof email==='string'&&email.length<=254&&email.length>=5&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);}
-function validPassword(password){return typeof password==='string'&&password.length>=12&&password.length<=128&&!/[\u0000-\u001f]/.test(password);}
+function validPassword(password){return typeof password==='string'&&password.length>=6&&password.length<=128&&!/[\u0000-\u001f]/.test(password);}
 function validDisplayName(name){
   if(typeof name!=='string')return false;
   const trimmed=name.trim();
@@ -66,9 +66,10 @@ function createFirebaseAuth({apiKey,fetchImpl=globalThis.fetch,timeoutMs=12000})
     if(info.uid!==result.localId||info.disabled)throw Error('账号身份验证失败。');
     return{...info,idToken:result.idToken,refreshToken:result.refreshToken};
   }
+  let pendingVerification;
   async function register(email,password,displayName=''){
     if(!validEmail(email))throw Error('请输入有效的邮箱地址。');
-    if(!validPassword(password))throw Error('密码至少 12 位、最多 128 位。');
+    if(!validPassword(password))throw Error('密码至少 6 位、最多 128 位。');
     if(displayName!==''&&!validDisplayName(displayName))throw Error('用户名需要 1–32 个汉字、字母、数字或常用分隔符。');
     const result=await request('signUp',{email:email.trim().toLowerCase(),password,returnSecureToken:true});
     let profileSaved=!displayName,token=result.idToken;
@@ -78,6 +79,9 @@ function createFirebaseAuth({apiKey,fetchImpl=globalThis.fetch,timeoutMs=12000})
         token=profile.idToken||token;profileSaved=true;
       }catch(_){profileSaved=false;} // Registration already exists; do not retry signup.
     }
+    pendingVerification={email:email.trim().toLowerCase(),token,until:Date.now()+600000};
+    const recent=pendingVerification;
+    setTimeout(()=>{if(pendingVerification===recent)pendingVerification=undefined},600000).unref();
     let mailSent=true;
     try{await request('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:token});}
     catch(_){mailSent=false;}
@@ -92,7 +96,7 @@ function createFirebaseAuth({apiKey,fetchImpl=globalThis.fetch,timeoutMs=12000})
   }
   async function resendVerification(idToken){await request('sendOobCode',{requestType:'VERIFY_EMAIL',idToken});return true;}
   async function changePassword(email,current,next){
-    if(!validPassword(next)||next===current)throw Error('新密码须与原密码不同，长度 12 至 128 位。');
+    if(!validPassword(next)||next===current)throw Error('新密码须与原密码不同，长度 6 至 128 位。');
     const fresh=await login(email,current);
     const updated=await request('update',{idToken:fresh.idToken,password:next,returnSecureToken:true});
     if(updated.localId!==fresh.uid)throw Error('请重新验证账号。');
@@ -110,6 +114,11 @@ function createFirebaseAuth({apiKey,fetchImpl=globalThis.fetch,timeoutMs=12000})
     return {idToken:result.id_token,refreshToken:result.refresh_token||refreshToken};
   }
   async function refresh(refreshToken){return (await refreshSession(refreshToken)).idToken;}
-  return Object.freeze({changePassword,login,register,lookup,updateProfile,resendVerification,resetPassword,refresh,refreshSession});
+  return Object.freeze({async resendFor(email,password){
+    const recent=pendingVerification;
+    if(recent?.email===email&&recent.until>Date.now())return resendVerification(recent.token);
+    if(!password)throw Error('请先输入该邮箱的密码，再重发验证邮件。');
+    return resendVerification((await login(email,password)).idToken);
+  },changePassword,login,register,lookup,updateProfile,resendVerification,resetPassword,refresh,refreshSession});
 }
 module.exports={createFirebaseAuth,readFirebaseConfig,validEmail,validPassword,validDisplayName};

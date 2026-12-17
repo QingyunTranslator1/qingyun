@@ -77,6 +77,7 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
       if (!current()) return {revision,active:false};
       if (request?.action==='state') return state();
       if (request?.revision!==revision) return {error:true};
+      if(request.action==='voice')return await require('./voice.cjs').recognize(request,current,r=>service.translate(owner.id,r,current));
       if (request.action==='confirm') return {ok:service.status().engine!=='off' && current()};
       if (request.action!=='translate') return {error:true};
       if(state().rules[request.direction]!==true) return {skip:true};
@@ -92,6 +93,7 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
       const current=()=>request.revision===revision && web.identify(event)===id &&
         web.shown(id) && (!sending||web.focused(id));
       if(!current()) return {inactive:true};
+      if(request.action==='voice')return await require('./voice.cjs').recognize(request,current,r=>service.translate('wa/'+id,r,current));
       if(request.action==='confirm') return {ok:service.status().engine!=='off'};
       if(request.action!=='translate'||waState(id).rules[request.direction]!==true) return {skip:true};
       return await service.translate('wa/'+id,request,current);

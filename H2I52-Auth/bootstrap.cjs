@@ -57,6 +57,6 @@ function start() {
   require('../../bundles/main.js');
 }
 try { start(); } catch {
-  dialog.showErrorBox('青云翻译器 H2I.56 Fix02','启动失败 · '+stage+'。原有数据已保留。');
+  dialog.showErrorBox('青云翻译器 H2I.56 Fix03','启动失败 · '+stage+'。原有数据已保留。');
   app.exit(1);
 }

@@ -32,7 +32,7 @@ async function setup(){
   function render(){
     const changing=action==='change',create=action==='register';
     el('title').textContent=changing?'修改密码':create?'创建本机测试账号':local?'本机登录':'员工登录';
-    el('help').textContent=changing?'验证当前密码后设置新密码。':create?'账号至少 3 个字符，密码至少 10 位。':local?'仅在本机使用。':'请使用已验证的员工邮箱和密码。';
+    el('help').textContent=changing?'验证当前密码后设置新密码。':create?'账号至少 3 个字符，密码至少 10 位。':local?'仅在本机使用。':'注册请填写邮箱和至少 6 位密码，验证邮箱后登录。';
     el('newFields').hidden=!changing;
     el('choices').hidden=local||changing;
     el('change').textContent=changing?'返回登录':'修改密码';
@@ -62,7 +62,9 @@ async function setup(){
     if(submit.disabled)return;
     const user=name.value.trim(),password=pw.value;
     if(cmd==='login'&&canResume()&&!password)cmd='resume';
-    if(!user||(!password&&!['reset','resume'].includes(cmd))){msg.textContent='请填写账号和密码，注册密码至少 12 位。';return}
+    if(!user){msg.textContent=local?'请填写账号。':'请填写邮箱。';return}
+    if(!local&&cmd==='register'&&password.length<6){msg.textContent='注册密码至少 6 位。';return}
+    if(!password&&!['reset','resume','resend'].includes(cmd)){msg.textContent='请输入密码。';return}
     if(cmd==='change'&&el('next').value!==el('again').value){msg.textContent='两次输入的新密码不一致。';return}
     submit.disabled=el('toggle').disabled=true;
     for(const input of [name,pw,remember,auto,account])input.disabled=true;

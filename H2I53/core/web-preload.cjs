@@ -16,15 +16,16 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
   function update(next) {
     if(!next?.rules||!Number.isInteger(next.revision)||state&&next.revision<state.revision)return;
     shown=next.shown;
-    if(state?.revision===next.revision){void scan();return;}
+    if(state?.revision===next.revision&&state.generation===next.generation){void scan();return;}
     badge?.remove();badge=null;
     state=next;
     document.querySelectorAll('[data-qy55]').forEach(el=>el.remove());
     void scan();
   }
   ipcRenderer.on('qy55:state',(_,next)=>update(next));
-  const sync=()=>invoke({action:'state'}).then(update);
-  ipcRenderer.on('qy55:visible',(_,on)=>{shown=on;if(on)void sync();});
+  let sequence=0;
+  const sync=()=>{const token=++sequence;return invoke({action:'state'}).then(next=>{if(token===sequence)update(next)})};
+  ipcRenderer.on('qy55:visible',(_,on)=>{sequence++;shown=on;if(on)void sync();});
   window.addEventListener('focus',sync);
   window.addEventListener('DOMContentLoaded',sync);
   void sync();
@@ -52,9 +53,9 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
     // permission for an ambiguous bubble when just one direction is enabled.
     return rules.incoming===true&&rules.outgoing===true?'incoming':null;
   }
-  const rowsSelector='#main :is(.message-in,.message-out,[data-id^="true_"],[data-id^="false_"])';
+  const rowsSelector='#main :is(.message-in,.message-out,[data-id^="true_"],[data-id^="false_"],[data-testid="msg-container"])';
   function messageBody(row){
-    const wrap=row.querySelector('[data-pre-plain-text]');
+    const wrap=row.hasAttribute?.("data-pre-plain-text")?row:row.querySelector("[data-pre-plain-text]");
     const selector='.selectable-text,[data-testid="msg-text"],[data-testid="selectable-text"],[data-lexical-text="true"]';
     return wrap?.querySelector?.(selector)||row.querySelector(selector)||
       wrap?.querySelector?.('span[dir],div[dir]')||wrap;
@@ -91,6 +92,7 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
       el.append(button);
     }else el.textContent=entry.result.text;
     // Stay inside the message text column, before the timestamp.
+    entry.el?.remove();
     body.after(el);
     entry.el=el;
   }
@@ -137,7 +139,9 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
           if(result.busy||result.inactive||result.error||result.skip){
             problem=result.busy?'服务忙':result.inactive?'会话未激活':result.skip?'规则跳过':'请求失败';
             
-            break;
+            if(result.inactive){void sync();break}
+            if(result.busy)break;
+            continue;
           }
           entry={s,id,text,chat:name,result};
           seen.set(body,entry);
@@ -145,7 +149,7 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
         if(entry.result.uncertain)held++;
         else if(!entry.result.text||entry.result.text===text){unchanged++;continue;}
         else done++;
-        if(!entry.el?.isConnected)display(body,entry);
+        if(!entry.el?.isConnected||('previousElementSibling' in entry.el&&entry.el.previousElementSibling!==body))display(body,entry);
       }
       if(state!==s||!shown)return;
       const summary=['英文 '+english,'已译 '+done];
@@ -159,7 +163,7 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
     }catch{status('消息处理异常 · WS03');}
     finally{scanning=false;}
   }
-  setInterval(()=>{if(!state)void sync();else void scan();},1200);
+  setInterval(()=>{if(!state||!shown)void sync();else void scan();},1200);
   document.addEventListener('input',()=>{if(!writing)version++;},true);
   let writing=false;
   function edit(fn){

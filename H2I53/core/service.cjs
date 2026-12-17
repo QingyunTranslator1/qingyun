@@ -107,7 +107,9 @@ function createService({directory,storage,platform=process.platform,fetcher=glob
     const from=outgoing?'zh':'auto', to=outgoing?'en':'zh';
     const content=digest('signal',owner,engine,from,to,text);
     const row=digest('bubble',owner,chat,id,direction,content);
-    const cached=outgoing?null:journal.read(row);
+    const history=!outgoing&&owner.startsWith('wa/')?digest('wa-history-v1',owner,chat,id,direction,text):null;
+    const saved=history&&journal.read(history);
+    const cached=outgoing?null:saved||journal.read(row);
     let result=cached || journal.read(content);
     if (!result) {
       let task=pending.get(content);
@@ -133,6 +135,7 @@ function createService({directory,storage,platform=process.platform,fetcher=glob
     if (outgoing && policy.translatedDecision(result,{blockChinese:true,sendPreviewOn:true})!=='preview') {
       return {blocked:true};
     }
+    if(history&&!saved)journal.write(history,result);
     if (!outgoing && !cached) journal.write(row,result);
     return {text:result};
   }

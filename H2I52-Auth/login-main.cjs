@@ -44,9 +44,13 @@ exports.openLogin=function openLogin(base,nonce,transferKey) {
           vault.clear();
           return {ok:true};
         }
+        if(cloud&&action==='register'){
+          const r=await api.register(email,password);
+          return {ok:false,message:r.mailSent?'注册成功，请点击邮箱验证链接后登录。':'注册成功，验证邮件发送失败，请点击重发验证。'};
+        }
         if(config.mode==='firebase'&&['reset','resend'].includes(action)){
           if(action==='reset')await api.resetPassword(name);
-          else await api.resendVerification((await api.login(name,password)).idToken);
+          else await api.resendFor(email,password);
           return {ok:false,message:'请查收邮件，包括垃圾邮件文件夹。'};
         }
         let identity;

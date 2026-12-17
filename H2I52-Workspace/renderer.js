@@ -341,7 +341,19 @@
       await perform('selectAccount', account.id);
       if (!account.running) inform('已选中；点击右侧启动按钮才会启动。');
     };
-    card.addEventListener('click', select);
+    card.addEventListener('click',event=>{
+      if(!event.target.closest('button'))card.focus();
+    });
+    card.addEventListener('dblclick',async event=>{
+      if(event.target.closest('button')||pendingAccounts.has(account.id))return;
+      if(platform.id==='whatsapp'||account.running)return select();
+      if(action.disabled)return;
+      pendingAccounts.add(account.id);
+      try{
+        await perform('selectAccount',account.id);
+        if(state.activePlatformId==='signal')await perform('startAccount',account.id);
+      }finally{pendingAccounts.delete(account.id);render()}
+    });
     card.addEventListener('keydown', event => {
       if (event.target!==card) return;
       if (event.key === 'Enter' || event.key === ' ') {
