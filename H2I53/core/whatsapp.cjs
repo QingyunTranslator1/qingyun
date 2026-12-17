@@ -64,49 +64,91 @@ function probe(){
 }
 function create({locked,accounts,electron}) {
   const failures=new WeakMap();
-  const windows=new Map();
+  const views=new Map();
+  let host,visible;
+  function detach(){
+    if(visible && !host.isDestroyed())host.contentView.removeChildView(visible);
+    visible=undefined;
+  }
+  function close(id){
+    const view=views.get(id);
+    if(view){
+      if(view===visible)detach();
+      views.delete(id);
+      if(!view.webContents.isDestroyed())view.webContents.close();
+    }
+    return {ok:true};
+  }
+  function layout(id,bounds,sender){
+    if(!host||host.isDestroyed()||sender!==host.webContents)return {ok:false};
+    const view=views.get(id);
+    if(visible!==view||!bounds||locked())detach();
+    if(!view||!bounds||locked())return {ok:false};
+    const [width,height]=host.getContentSize();
+    const scale=sender.getZoomFactor();
+    const x=Math.ceil(bounds.x*scale),y=Math.ceil(bounds.y*scale);
+    const w=Math.min(width-x,Math.floor(bounds.width*scale));
+    const h=Math.min(height-y,Math.floor(bounds.height*scale));
+    if(![x,y,w,h].every(Number.isSafeInteger)||x<1||y<1||w<1||h<1){
+      detach();return {ok:false};
+    }
+    view.setBounds({x,y,width:w,height:h});
+    if(!visible){
+      host.contentView.addChildView(view);
+      visible=view;
+    }
+    return {ok:true};
+  }
   function identify({sender,senderFrame}) {
     if(locked()||sender.isDestroyed()||!senderFrame||senderFrame!==sender.mainFrame||
        !allowed(senderFrame.url)||!allowed(sender.getURL())) return;
-    for(const [id,w] of windows) if(!w.isDestroyed()&&w.webContents===sender) return id;
+    for(const [id,v] of views) if(v.webContents===sender) return id;
   }
-  async function open(id) {
+  async function open(id,sender) {
     const account=accounts().find(a=>a.platformId==='whatsapp'&&a.id===id);
     if(!account||locked()||!/^[a-f0-9-]{36}$/i.test(id)) throw Error('account');
-    const existing=windows.get(id);
-    if(existing){
-      existing.show();existing.focus();
-      if(!failures.has(existing))return {ok:true};
-      return load(existing);
-    }
     const runtime=electron||require('electron');
-    const {BrowserWindow}=runtime;
+    const owner=runtime.BrowserWindow.fromWebContents(sender);
+    if(!owner||owner.webContents!==sender||(host&&host!==owner))throw Error('host');
+    if(!host){
+      host=owner;
+      function cleanup(){
+        for(const key of [...views.keys()])close(key);
+      }
+      host.once('closed',()=>{cleanup();host=undefined;});
+      sender.on('did-start-navigation',(_e,_url,inPlace,main)=>{if(main&&!inPlace)cleanup();});
+      sender.on('render-process-gone',cleanup);
+    }
+    const existing=views.get(id)?.webContents;
+    if(existing)return failures.has(existing)?load(existing):{ok:true};
     const session=accountSession(runtime,id);
-    const win=new BrowserWindow({width:1100,height:800,title:'WhatsApp · '+account.label,
-      autoHideMenuBar:true,webPreferences:{session,
+    const view=new runtime.WebContentsView({webPreferences:{session,
         sandbox:true,nodeIntegration:false,contextIsolation:true,webSecurity:true,
         preload:path.join(__dirname,'web-preload.cjs')}});
-    windows.set(id,win);
-    win.once('closed',()=>windows.delete(id));
-    win.on('page-title-updated',e=>e.preventDefault());
-    const wc=win.webContents;
+    const wc=view.webContents;
+    views.set(id,view);
+    wc.once('destroyed',()=>{
+      if(views.get(id)===view)views.delete(id);
+      if(visible===view)detach();
+    });
+    wc.on('render-process-gone',()=>failures.set(wc,0));
     const agent=browserAgent(electron?.chromeVersion||process.versions.chrome);
     wc.session.setUserAgent(agent);
     wc.setUserAgent(agent);
     wc.on('did-navigate',(_event,url,status)=>{
-      if(!allowed(url)||win.isDestroyed())return;
-      if(status>=400)failures.set(win,status);
-      else failures.delete(win);
-      win.setTitle('WhatsApp · '+account.label+' · Fix03'+(status>=400?' · HTTP '+status:''));
+      if(!allowed(url)||wc.isDestroyed())return;
+      if(status>=400)failures.set(wc,status);
+      else failures.delete(wc);
+
     });
     wc.on('dom-ready',async()=>{
-      if(win.isDestroyed()||failures.has(win)||!allowed(wc.getURL()))return;
+      if(wc.isDestroyed()||failures.has(wc)||!allowed(wc.getURL()))return;
       let result;
       try{result=await wc.executeJavaScriptInIsolatedWorld(1001,[{code:'('+probe.toString()+')()'}]);}
       catch{result='CHECK';}
-      if(win.isDestroyed()||failures.has(win)||!allowed(wc.getURL()))return;
+      if(wc.isDestroyed()||failures.has(wc)||!allowed(wc.getURL()))return;
       const code=['OK','TIMEOUT','READ','CHECK','UnknownError','QuotaExceededError','SecurityError','AbortError'].includes(result)?result:'ERROR';
-      win.setTitle('WhatsApp · '+account.label+' · Fix03 · IDB '+code);
+      if(code!=='OK')console.warn('WhatsApp IDB',code);
     });
     wc.setWindowOpenHandler(()=>({action:'deny'}));
     for(const name of ['will-navigate','will-redirect']) wc.on(name,(e,url)=>{if(!allowed(url))e.preventDefault();});
@@ -117,27 +159,25 @@ function create({locked,accounts,electron}) {
       permission==='persistent-storage'&&allowed(requestingOrigin));
     wc.session.setPermissionRequestHandler((_contents,permission,callback,details)=>
       callback(permission==='persistent-storage'&&allowed(details?.requestingUrl)));
-    return load(win);
+    return load(wc);
   }
-  async function load(win) {
-    failures.delete(win);
+  async function load(wc) {
+    failures.delete(wc);
     try {
-      await win.loadURL(origin+'/');
-      if(win.isDestroyed()||locked())return {ok:false};
-      return failures.has(win)?{ok:false,status:failures.get(win)}:{ok:true};
+      await wc.loadURL(origin+'/');
+      if(wc.isDestroyed()||locked())return {ok:false,cancelled:true};
+      return failures.has(wc)?{ok:false,status:failures.get(wc)}:{ok:true};
     } catch {
-      if(!win.isDestroyed()){
-        failures.set(win,0);
-        win.setTitle('WhatsApp · Fix03 · 加载失败，请回工作台重新打开');
-      }
+      if(wc.isDestroyed())return {ok:false,cancelled:true};
+      failures.set(wc,0);
       return {ok:false};
     }
   }
   function notify(state) {
-    for(const [id,w] of windows) if(!w.isDestroyed()&&allowed(w.webContents.getURL()))
+    for(const [id,w] of views) if(!w.webContents.isDestroyed()&&allowed(w.webContents.getURL()))
       w.webContents.send('qy55:state',locked()?{active:false}:state(id));
   }
-  return {open,identify,notify,focused:id=>windows.get(id)?.isFocused()};
+  return {open,layout,close,identify,notify,focused:id=>Boolean(visible&&views.get(id)===visible&&visible.webContents.isFocused())};
 }
 module.exports={create,allowed,browserAgent};
 

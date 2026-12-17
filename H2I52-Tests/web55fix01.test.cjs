@@ -11,7 +11,13 @@ test('WA Fix01 sets both agents before navigation, reports HTTP failures and reu
   const session={fromPath:storagePath=>({storagePath})};
   const id='11223344-1234-1234-1234-123456789012';
   const windows=[],statuses=[400,200];
-  class BrowserWindow extends EventEmitter {
+  const sender=Object.assign(new EventEmitter(),{getZoomFactor:()=>1});
+  const children=new Set();
+  const host=Object.assign(new EventEmitter(),{webContents:sender,isDestroyed:()=>false,
+    getContentSize:()=>[1200,800],contentView:{
+      addChildView:v=>children.add(v),removeChildView:v=>children.delete(v)}});
+  const BrowserWindow={fromWebContents:()=>host};
+  class WebContentsView extends EventEmitter {
     constructor(options){
       super();windows.push(this);
       const dir=options.webPreferences.session.storagePath;
@@ -20,11 +26,13 @@ test('WA Fix01 sets both agents before navigation, reports HTTP failures and reu
       this.dir=dir;
       this.webContents=Object.assign(new EventEmitter(),{
         session:{setUserAgent:v=>this.sessionUA=v,setPermissionCheckHandler(){},setPermissionRequestHandler(){}},
+        isDestroyed:()=>false,loadURL:url=>this.loadURL(url),
+        close:()=>this.webContents.emit('destroyed'),
         setUserAgent:v=>this.ua=v,setWindowOpenHandler(){}
       });
     }
-    show(){} focus(){} isDestroyed(){return false;}
-    setTitle(s){this.title=s;}
+    setBounds(rect){this.bounds=rect;}
+
     async loadURL(url){
       assert.equal(this.ua,this.sessionUA);
       assert.match(this.ua,/Chrome\/140\.0\.7339\.6 Safari/);
@@ -32,22 +40,43 @@ test('WA Fix01 sets both agents before navigation, reports HTTP failures and reu
       this.webContents.emit('did-navigate',{},url,statuses.shift());
     }
   }
-  const web=create({locked:()=>false,accounts:()=>[{id,platformId:'whatsapp',label:'1'}],
-    electron:{app,session,BrowserWindow,chromeVersion:'140.0.7339.6'}});
-  assert.deepEqual(await web.open(id),{ok:false,status:400});
-  assert.match(windows[0].title,/HTTP 400/);
-  assert.deepEqual(await web.open(id),{ok:true});
-  assert.doesNotMatch(windows[0].title,/HTTP/);
-  assert.deepEqual(await web.open(id),{ok:true});
+  const second='21223344-1234-1234-1234-123456789012';
+  const web=create({locked:()=>false,accounts:()=>[id,second].map(id=>({id,platformId:'whatsapp',label:id})),
+    electron:{app,session,BrowserWindow,WebContentsView,chromeVersion:'140.0.7339.6'}});
+  assert.deepEqual(await web.open(id,sender),{ok:false,status:400});
+
+  assert.deepEqual(await web.open(id,sender),{ok:true});
+  const bounds={x:410,y:140,width:900,height:700};
+  web.layout(id,bounds,sender);
+  assert.deepEqual(windows[0].bounds,{x:410,y:140,width:790,height:660});
+  assert.ok(children.has(windows[0]));
+  web.layout(null,null,sender);
+  assert.equal(children.size,0);
+  web.layout(id,bounds,sender);
+  assert.deepEqual(await web.open(id,sender),{ok:true});
   assert.equal(windows.length,1);
-  windows[0].emit('closed');
+  web.close(id);
+  assert.equal(children.size,0);
   statuses.push(200);
-  await web.open(id);
+  await web.open(id,sender);
   assert.equal(windows[1].dir,windows[0].dir);
-  windows[1].emit('closed');
+  web.close(id);
   app.getPath=()=>path.join(base,'employees-v1','local','b'.repeat(64),'QingyunSignalPilot','pilot-primary');
   statuses.push(200);
-  await web.open(id);
+  await web.open(id,sender);
   assert.notEqual(windows[2].dir,windows[0].dir);
+  await t.test('Fix04 switches embedded accounts without overlapping or closing the active chat',async()=>{
+    web.layout(id,bounds,sender);
+    statuses.push(200);
+    await web.open(second,sender);
+    web.layout(second,bounds,sender);
+    assert.notEqual(windows[2].dir,windows[3].dir);
+    assert.deepEqual([...children],[windows[3]]);
+    web.layout(id,bounds,sender);
+    web.close(second);
+    assert.deepEqual([...children],[windows[2]]);
+    host.emit('closed');
+    assert.equal(children.size,0);
+  });
 });
 

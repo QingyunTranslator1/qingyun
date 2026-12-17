@@ -15,7 +15,13 @@ test('Fix02 grants persistent storage only to WhatsApp first-party origin',async
   const session={fromPath:storagePath=>({storagePath})};
   const id='11223344-1234-1234-1234-123456789012';
   let check,request;
-  class BrowserWindow extends EventEmitter {
+  const sender=Object.assign(new EventEmitter(),{getZoomFactor:()=>1});
+  const children=new Set();
+  const host=Object.assign(new EventEmitter(),{webContents:sender,isDestroyed:()=>false,
+    getContentSize:()=>[1200,800],contentView:{
+      addChildView:v=>children.add(v),removeChildView:v=>children.delete(v)}});
+  const BrowserWindow={fromWebContents:()=>host};
+  class WebContentsView extends EventEmitter {
     constructor(options){
       super();
       assert.equal(options.webPreferences.partition,undefined);
@@ -27,11 +33,13 @@ test('Fix02 grants persistent storage only to WhatsApp first-party origin',async
           setPermissionCheckHandler:fn=>check=fn,
           setPermissionRequestHandler:fn=>request=fn
         }),
+        isDestroyed:()=>false,loadURL:url=>this.loadURL(url),
+        close:()=>this.webContents.emit('destroyed'),
         setUserAgent:v=>this.ua=v,setWindowOpenHandler(){}
       });
     }
-    show(){} focus(){} isDestroyed(){return false;}
-    setTitle(s){this.title=s;}
+    setBounds(rect){this.bounds=rect;}
+
     async loadURL(url){
       assert.equal(this.ua,this.sessionUA);
       assert.equal(this.ua,'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.6 Safari/537.36');
@@ -40,8 +48,8 @@ test('Fix02 grants persistent storage only to WhatsApp first-party origin',async
     }
   }
   const win=create({locked:()=>false,accounts:()=>[{id,platformId:'whatsapp',label:'1'}],
-    electron:{app,session,BrowserWindow,chromeVersion:'140.0.7339.6'}});
-  assert.deepEqual(await win.open(id),{ok:true});
+    electron:{app,session,BrowserWindow,WebContentsView,chromeVersion:'140.0.7339.6'}});
+  assert.deepEqual(await win.open(id,sender),{ok:true});
   assert.equal(check({},'persistent-storage','https://web.whatsapp.com'),true);
   assert.equal(check({},'persistent-storage','https://evil.example'),false);
   assert.equal(check({},'notifications','https://web.whatsapp.com'),false);
@@ -59,3 +67,4 @@ test('Fix02 checks the WhatsApp origin and Chromium UA',()=>{
   assert.equal(allowed('https://web.whatsapp.com/path'),true);
   assert.equal(allowed('https://web.whatsapp.com.evil.example/'),false);
 });
+

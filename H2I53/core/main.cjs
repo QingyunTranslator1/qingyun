@@ -23,7 +23,9 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
   ipcMain.handle('qy53:settings',async(event,request)=>{
     try {
       if (!trustedShell(event) || locked()) return {error:true};
-      if(request?.action==='openWeb') return web.open(request.id);
+      if(request?.action==='openWeb') return await web.open(request.id,event.sender);
+      if(request?.action==='layoutWeb') return web.layout(request.id,request.bounds,event.sender);
+      if(request?.action==='closeWeb') return web.close(request.id);
       if(request?.action==='rules'||request?.action==='saveRules') {
         const {scope}=request;
         const list=accounts();

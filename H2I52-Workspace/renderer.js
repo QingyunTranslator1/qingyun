@@ -16,6 +16,41 @@
   let noticeHandle = null;
   let pendingAccounts = new Set();
 
+  const webRunning=new Set();
+  let webActive=null;
+  const workspace=document.getElementById('workspace');
+  function layoutWeb(){
+    if(!webRunning.size)return;
+    const show=state?.activePlatformId==='whatsapp' && webActive &&
+      !document.querySelector('dialog[open]');
+    const {x,y,width,height}=workspace.getBoundingClientRect();
+    void api.translation({action:'layoutWeb',id:show?webActive:null,
+      bounds:show?{x,y,width,height}:null}).catch(()=>inform('聊天区域调整失败。'));
+  }
+  new ResizeObserver(layoutWeb).observe(workspace);
+  const modalObserver=new MutationObserver(layoutWeb);
+  for(const modal of document.querySelectorAll('dialog'))
+    modalObserver.observe(modal,{attributes:true,attributeFilter:['open']});
+  async function openWeb(id){
+    if(webRunning.has(id)){webActive=id;render();return;}
+    const ready=api.translation({action:'openWeb',id});
+    webRunning.add(id);
+    webActive=id;
+    render();
+    const reply=await ready.catch(()=>null);
+    if(!reply?.ok && webRunning.has(id) && !reply?.cancelled){
+      await closeWeb(id);
+      inform(reply?.status?'WhatsApp 返回 HTTP '+reply.status:'WhatsApp 加载失败，请重新打开。');
+    }
+  }
+  async function closeWeb(id){
+    webRunning.delete(id);
+    if(webActive===id)webActive=null;
+    const closed=api.translation({action:'closeWeb',id});
+    render();
+    await closed.catch(()=>inform('关闭失败，请重试。'));
+  }
+
   function node(tag, value, className) {
     const item = document.createElement(tag);
     if (value !== undefined) item.textContent = value;
@@ -114,7 +149,7 @@
     if (platform.id === 'whatsapp') {
       title.textContent = 'WhatsApp 工作区';
       description.textContent =
-        '点击打开进入独立聊天窗口，首次使用请扫码。';
+        '点击账号或打开按钮，在这里使用 WhatsApp。首次使用请扫码。';
       note.textContent =
         '与 Signal 共用系统设置，每个会话可独立配置。';
     } else {
@@ -226,6 +261,7 @@
   document.getElementById('recycle').onclick=()=>manageCard(null);
 
   function renderAccountCard(account, platform) {
+    if(platform.id==='whatsapp')account={...account,selected:webActive===account.id,running:webRunning.has(account.id)};
     const card = node('div', undefined, 'account-card');
     card.dataset.selected = String(account.selected);
     card.dataset.running = String(account.running);
@@ -253,8 +289,8 @@
       details.append(node('small',hints[account.loginCheck],account.loginBlocked?'account-warning':'account-check'));
     }
 
-    const statusText = platform.id==='whatsapp'?'独立窗口':account.running
-      ? (platform.id === 'whatsapp' ? '● 窗口运行中' : '● 已启动')
+    const statusText = account.running
+      ? (platform.id==='whatsapp' ? (account.selected?'● 当前会话':'● 后台运行') : '● 已启动')
       : '○ 已停止';
     const status = node('small',
       statusText + ' · ' + account.label,
@@ -271,17 +307,10 @@
     if (account.loginBlocked && !account.running) action.textContent='已暂停';
     if(platform.id==='whatsapp'){
       action.disabled=false;
-      action.textContent='打开';
-      action.onclick=async event=>{
+      action.textContent=account.running?'关闭':'打开';
+      action.onclick=event=>{
         event.stopPropagation();
-        action.disabled=true;
-        try {
-          const reply=await api.translation({action:'openWeb',id:account.id});
-          if(!reply?.ok) inform(reply?.status
-            ? 'WhatsApp 返回 HTTP '+reply.status+'，请记录状态码，稍后点击打开重试。'
-            : 'WhatsApp 加载失败，请检查网络后重新打开。');
-        } catch {inform('打开失败。');}
-        finally {action.disabled=false;}
+        void (account.running?closeWeb(account.id):openWeb(account.id));
       };
     } else action.addEventListener('click', async event => {
       event.stopPropagation();
@@ -307,6 +336,7 @@
     }
 
     const select = async () => {
+      if(platform.id==='whatsapp')return openWeb(account.id);
       if (account.loginBlocked) { inform(explainFailure('QY53_'+account.loginCheck)); return; }
       await perform('selectAccount', account.id);
       if (!account.running) inform('已选中；点击右侧启动按钮才会启动。');
@@ -325,19 +355,21 @@
   function render() {
     if (!state) return;
     const platform = state.activePlatform;
+    const runningCount=platform.id==='whatsapp'?webRunning.size:state.activePlatformRunningCount;
+    layoutWeb();
 
     document.getElementById('platform-title').textContent = platform.name;
     document.getElementById('platform-status').textContent = state.groupReadOnly
-      ? '分组文件读取异常，已暂停写入并保留原文件' : platform.statusLabel;
+      ? '分组文件读取异常，已暂停写入并保留原文件' : platform.id==='whatsapp'?'内嵌聊天 · 账号独立存储 · Fix04':platform.statusLabel;
     document.getElementById('platform-mark').textContent = platform.icon || 'Q';
     document.getElementById('platform-mark').className =
       'platform-mark ' + (platform.iconClass || '');
     document.getElementById('running-pill').textContent =
-      state.activePlatformRunningCount + ' 运行中';
+      runningCount + ' 运行中';
     document.getElementById('account-count').textContent =
       platform.itemTypeLabel + ' ' + state.accountCount;
     document.getElementById('running-count').textContent =
-      '运行中 ' + state.activePlatformRunningCount + ' / ' + state.accountCount;
+      '运行中 ' + runningCount + ' / ' + state.accountCount;
     document.getElementById('add-account').textContent =
       '＋ ' + platform.addItemLabel;
     document.getElementById('account-search').placeholder =
