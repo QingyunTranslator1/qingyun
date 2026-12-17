@@ -1,4 +1,4 @@
-name: Qingyun H2I.56 | Windows x64
+name: Qingyun H2I.56 Fix02 | Windows x64
 on:
   push:
     branches: [h2i56]
@@ -150,7 +150,7 @@ jobs:
           echo 'H2I50_WHATSAPP_V089_STABLE_SOURCE_UNCHANGED=true'
           echo 'H2I50_SIGNAL_PROFILE_NAME_PHONE_AND_AVATAR_SYNC_ENABLED=true'
 
-      - name: Verify H2I.56 offline regressions and install workspace
+      - name: Verify H2I.56 Fix02 offline regressions and install workspace
         shell: bash
         run: |
           set -euo pipefail
@@ -242,7 +242,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm exec install-electron
 
-      - name: Generate, typecheck, and build the H2I.56 unified control-center renderer
+      - name: Generate, typecheck, and build the H2I.56 Fix02 unified control-center renderer
         working-directory: signal-upstream
         shell: bash
         timeout-minutes: 18
@@ -269,7 +269,7 @@ jobs:
           test -s h2i52-pilot-builder.cjs
           echo 'H2I52_PINNED_SIGNAL_AND_UNIFIED_CONTROL_CENTER_COMPILED=true'
 
-      - name: Package unsigned unpacked Windows x64 H2I.56 unified control-center pilot
+      - name: Package unsigned unpacked Windows x64 H2I.56 Fix02 unified control-center pilot
         working-directory: signal-upstream
         shell: pwsh
         timeout-minutes: 18
@@ -304,7 +304,7 @@ jobs:
           Write-Host 'H2I49_QINGYUN_WINDOWS_EXECUTABLE_RESOURCES_EMBEDDED=true'
           Write-Host 'H2I52_UNSIGNED_WINDOWS_UNIFIED_UI_PILOT_PACKAGED=true'
 
-      - name: Smoke H2I.56 host and four isolated original Signal accounts with network blocked
+      - name: Smoke H2I.56 Fix02 host and four isolated original Signal accounts with network blocked
         working-directory: signal-upstream
         shell: pwsh
         timeout-minutes: 12
@@ -392,7 +392,7 @@ jobs:
             if (-not $p.HasExited) { & taskkill.exe /PID $p.Id /T /F | Out-Null }
           }
 
-      - name: Create portable Windows H2I.56 unified UI test ZIP and SHA-256
+      - name: Create portable Windows H2I.56 Fix02 unified UI test ZIP and SHA-256
         if: success()
         working-directory: signal-upstream
         shell: pwsh
@@ -412,11 +412,11 @@ jobs:
           if (-not (Test-Path -LiteralPath (Join-Path $stageRoot 'resources/app.asar') -PathType Leaf)) { throw 'H2I52_TEST_PACKAGE_RESOURCES_MISSING' }
           $exeHash = (Get-FileHash -LiteralPath $stagedExe -Algorithm SHA256).Hash
           $readme = @'
-          青云翻译器 H2I.56 Windows x64 统一控制中心测试包
+          青云翻译器 H2I.56 Fix02 Windows x64 统一控制中心测试包
 
           类型：未签名、免安装、ZIP 解压运行
           程序：QingyunTranslator-H2I56-UnifiedUI.exe
-          构建来源：GitHub Actions H2I.56 unified WhatsApp and Signal UI workflow
+          构建来源：GitHub Actions H2I.56 Fix02 unified WhatsApp and Signal UI workflow
           源码提交：__BUILD_SHA__
 
           重要：这是内部测试包，不是正式员工发布版。
@@ -427,11 +427,11 @@ jobs:
           - 使用右上角“退出登录”切换员工。关闭主窗口可能仅最小化到托盘。
           - 检查同一员工重新登录后的分组、账号与历史。不同员工不可见彼此账号。
 
-          H2I.56 界面：
+          H2I.56 Fix02 界面：
           操作前完全退出并复制备份 %APPDATA%\QingyunEmployees。重新登录或删除会升级账号索引，旧版无法读取新格式。
           停止全部 Signal 账号后点击卡片 ⋮。重新登录保留原目录，点击启动获取二维码。删除移入本机回收站，不解除手机关联。
           - 品牌栏 48px，全局 DeepL 额度工具栏 42px。
-          - 翻译设置支持 DeepL 个人 API 和 Google Cloud。每次登录需明确授权，默认关闭。
+          - 云端登录后默认开启 DeepL 共享翻译。本机模式需手动启用个人服务。
           - 授权后可见英文消息自动翻译。默认中文翻译后发送，已发英文显示中文。可选预览。未启用时中文直接发送。
           - 左侧导航 76px，管理面板 340px，账号卡片目标高度 82px。
           - 每个分组都能独立添加项目：WhatsApp 添加会话，Signal 添加账号。
@@ -481,7 +481,7 @@ jobs:
           Write-Host ('H2I52_TEST_PACKAGE_BYTES=' + (Get-Item -LiteralPath $zip).Length)
           Write-Host ('H2I52_TEST_PACKAGE_SHA256=' + $zipHash)
 
-      - name: Upload Windows H2I.56 unified UI test package
+      - name: Upload Windows H2I.56 Fix02 unified UI test package
         if: success()
         uses: actions/upload-artifact@v4
         with:

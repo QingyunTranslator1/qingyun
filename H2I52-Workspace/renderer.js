@@ -565,7 +565,7 @@
     key.placeholder=engine.value==='google'?'本次登录使用 Google API 密钥':'留空使用已保存的 DeepL 密钥';
     key.parentElement.hidden=shared&&engine.value==='deepl';
     byId('qy-save').hidden=shared||engine.value!=='deepl';
-    byId('qy-consent').checked=false;
+    byId('qy-consent').checked=shared&&engine.value==='deepl';
   };
   const scope=byId('scope');
   const flags=['incoming','outgoing','draft','preview'];
@@ -596,7 +596,21 @@
   scope.onchange=()=>rules('rules');
   byId('applyRules').onclick=()=>rules('saveRules',Object.fromEntries(flags.map(k=>[k,byId(k).checked])));
   byId('resetRules').onclick=()=>rules('saveRules',null);
+  const closing=byId('closing');
+  async function loadClose(value){
+    closing.disabled=true;
+    try{
+      const result=await api.translation({action:'closing',value});
+      if(!result?.value)throw Error();
+      closing.value=result.value;
+      byId('closeStatus').textContent=value?'已保存关闭方式。':'';
+    }catch{byId('closeStatus').textContent='无法读取或保存关闭方式。'}
+    finally{closing.disabled=false}
+  }
+  closing.onchange=()=>loadClose(closing.value);
   function openTranslation() {
+    void loadClose();
+    engine.onchange();
     void rules('rules',null,true);
     if (settings.open) return;
     byId('qy-info').textContent='';
@@ -646,7 +660,10 @@
       consent:byId('qy-consent').checked,remember:byId('qy-remember').checked});
   };
   byId('qy-off').onclick=()=>configure({action:'off'});
-  void api.translation({action:'status'}).then(reflect).catch(()=>inform('翻译服务未连接。'));
+  void api.translation({action:'status'}).then(s=>{
+    reflect(s);
+    if(s?.shared&&s.engine==='deepl')void refreshQuota();
+  }).catch(()=>inform('翻译服务未连接。'));
 
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.isComposing || manager.open || settings.open) return;

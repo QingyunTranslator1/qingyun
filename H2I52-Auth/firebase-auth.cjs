@@ -1,7 +1,4 @@
-/* Firebase email/password via official Identity Toolkit REST endpoints.
- * Only the user-entered password and the public Firebase Web API key leave this module.
- * Tokens are memory-only in v0.8.0; no client-side service-account secrets.
- */
+/* Firebase REST client. Login persistence is handled by remember.cjs. */
 'use strict';
 const fs=require('node:fs');
 const path=require('node:path');
@@ -94,6 +91,12 @@ function createFirebaseAuth({apiKey,fetchImpl=globalThis.fetch,timeoutMs=12000})
     return {uid:r.localId,displayName:r.displayName||displayName.trim(),idToken:r.idToken||idToken,refreshToken:r.refreshToken||null};
   }
   async function resendVerification(idToken){await request('sendOobCode',{requestType:'VERIFY_EMAIL',idToken});return true;}
+  async function changePassword(email,current,next){
+    if(!validPassword(next)||next===current)throw Error('新密码须与原密码不同，长度 12 至 128 位。');
+    const fresh=await login(email,current);
+    const updated=await request('update',{idToken:fresh.idToken,password:next,returnSecureToken:true});
+    if(updated.localId!==fresh.uid)throw Error('请重新验证账号。');
+  }
   async function resetPassword(email){
     if(!validEmail(email))throw Error('请输入有效的邮箱地址。');
     try{await request('sendOobCode',{requestType:'PASSWORD_RESET',email:email.trim().toLowerCase()});}
@@ -107,6 +110,6 @@ function createFirebaseAuth({apiKey,fetchImpl=globalThis.fetch,timeoutMs=12000})
     return {idToken:result.id_token,refreshToken:result.refresh_token||refreshToken};
   }
   async function refresh(refreshToken){return (await refreshSession(refreshToken)).idToken;}
-  return Object.freeze({login,register,lookup,updateProfile,resendVerification,resetPassword,refresh,refreshSession});
+  return Object.freeze({changePassword,login,register,lookup,updateProfile,resendVerification,resetPassword,refresh,refreshSession});
 }
 module.exports={createFirebaseAuth,readFirebaseConfig,validEmail,validPassword,validDisplayName};

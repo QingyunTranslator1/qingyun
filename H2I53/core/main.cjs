@@ -23,6 +23,10 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
   ipcMain.handle('qy53:settings',async(event,request)=>{
     try {
       if (!trustedShell(event) || locked()) return {error:true};
+      if(request?.action==='closing'){
+        const policy=require('./close-policy.cjs').policy(app);
+        return {value:request.value===undefined?policy.read():policy.save(request.value)};
+      }
       if(['pull','push'].includes(request?.action)){
         const cloud=globalThis.qy56Cloud;
         if(!cloud||syncBusy)return {error:true};

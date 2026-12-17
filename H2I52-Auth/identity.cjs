@@ -60,7 +60,7 @@ function createIdentityService({base,config,fetchImpl,onSession}) {
         if (!info.verified || info.disabled || !info.email || info.email.toLowerCase() !== account) {
           throw Error('请确认员工邮箱已经验证且账号可用。');
         }
-        onSession?.({idToken:info.idToken,refreshToken:info.refreshToken});
+        onSession?.({idToken:info.idToken,refreshToken:info.refreshToken},info.uid);
         return validate({mode:'firebase', key:scopeHash(config.projectId,info.uid), label:account});
       }
       if (!validUser(account)) throw Error('本机账号需要 3 至 32 个汉字、字母、数字或常用分隔符。');

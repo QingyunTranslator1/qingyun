@@ -1,58 +1,97 @@
 'use strict';
-const byId=id=>document.getElementById(id);
-let action='login';
+const el=id=>document.getElementById(id);
 async function setup(){
-  const mode=await window.employee.mode();
-  if (!['firebase','local'].includes(mode)) throw Error();
-  if(mode==='firebase'){
-    byId('cloudTools').hidden=false;
-    for(const [id,cmd] of Object.entries({signup:'register',reset:'reset',resend:'resend',legacy:'localLogin'})){
-      byId(id).onclick=async()=>{
-        if(byId('submit').disabled)return;
-        const name=byId('name').value.trim(),pw=byId('password').value;
-        if(!name||(!pw&&cmd!=='reset')){byId('message').textContent='请先填写账号和密码，注册密码至少 12 位。';return}
-        byId('submit').disabled=true;
-        byId('password').value='';
-        try{const r=await window.employee.submit(cmd,name,cmd==='reset'?'':pw);byId('message').textContent=r.message||''}
-        catch{byId('message').textContent='连接失败'}
-        finally{byId('submit').disabled=false}
-      };
+  const api=window.employee,mode=await api.mode();
+  if(!['firebase','local'].includes(mode))throw Error();
+  const local=mode==='local',name=el('name'),pw=el('password'),msg=el('message');
+  const submit=el('submit'),account=el('account'),remember=el('remember'),auto=el('auto');
+  let saved=!local&&api.saved?await api.saved():{};
+  let action='login';
+  name.value=saved.email||'';
+  account.checked=true;
+  remember.checked=!!saved.remember;
+  auto.checked=!!saved.auto;
+  name.type=local?'text':'email';
+  name.maxLength=local?32:254;
+  name.placeholder=local?'请输入本机测试账号':'请输入已验证的邮箱';
+  el('label').textContent=local?'本机账号':'员工邮箱';
+  el('badge').textContent=local?'本机测试 · 数据独立':'员工工作区';
+  el('cloudTools').hidden=local;
+  el('toggle').hidden=!local;
+  function showPassword(visible){
+    for(const f of [pw,el('next'),el('again')])f.type=visible?'text':'password';
+    el('reveal').textContent=visible?'隐藏':'显示';
+    el('reveal').setAttribute?.('aria-pressed',String(visible));
+  }
+  el('reveal').onclick=()=>showPassword(pw.type==='password');
+  const canResume=()=>saved.remember&&saved.email===name.value.trim().toLowerCase()&&remember.checked&&action==='login';
+  function refresh(){
+    pw.required=!canResume();
+    pw.placeholder=canResume()?'已保存登录凭证，可直接登录':action==='change'?'输入当前密码':'请输入密码';
+  }
+  function render(){
+    const changing=action==='change',create=action==='register';
+    el('title').textContent=changing?'修改密码':create?'创建本机测试账号':local?'本机登录':'员工登录';
+    el('help').textContent=changing?'验证当前密码后设置新密码。':create?'账号至少 3 个字符，密码至少 10 位。':local?'仅在本机使用。':'请使用已验证的员工邮箱和密码。';
+    el('newFields').hidden=!changing;
+    el('choices').hidden=local||changing;
+    el('change').textContent=changing?'返回登录':'修改密码';
+    for(const id of ['signup','reset','resend','legacy'])el(id).hidden=changing;
+    el('toggle').textContent=create?'已有本机账号，返回登录':'创建本机测试账号';
+    submit.textContent=changing?'确认修改':create?'创建并进入工作区':'登录工作区';
+    pw.value=el('next').value=el('again').value=msg.textContent='';
+    showPassword(false);
+    refresh();
+  }
+  function toggle(next){if(!submit.disabled){action=action===next?'login':next;render()}}
+  el('toggle').onclick=()=>toggle('register');
+  el('change').onclick=()=>toggle('change');
+  async function forget(){
+    if(saved.email){
+      const reply=await api.submit('forget','','');
+      if(!reply?.ok)msg.textContent='未能清除本机记录，请重试。';
+      else saved={};
+    }
+    refresh();
+  }
+  account.onchange=()=>{if(!account.checked){remember.checked=auto.checked=false;void forget()}};
+  remember.onchange=()=>{if(remember.checked)account.checked=true;else{auto.checked=false;void forget()}refresh()};
+  auto.onchange=()=>{if(auto.checked)remember.checked=account.checked=true;else if(saved.auto)void forget();refresh()};
+  name.oninput=()=>{if(name.value.trim().toLowerCase()!==saved.email){remember.checked=auto.checked=false}refresh()};
+  async function run(cmd){
+    if(submit.disabled)return;
+    const user=name.value.trim(),password=pw.value;
+    if(cmd==='login'&&canResume()&&!password)cmd='resume';
+    if(!user||(!password&&!['reset','resume'].includes(cmd))){msg.textContent='请填写账号和密码，注册密码至少 12 位。';return}
+    if(cmd==='change'&&el('next').value!==el('again').value){msg.textContent='两次输入的新密码不一致。';return}
+    submit.disabled=el('toggle').disabled=true;
+    for(const input of [name,pw,remember,auto,account])input.disabled=true;
+    msg.textContent=cmd==='resume'?'正在恢复登录…':'正在处理…';
+    try{
+      const reply=api.submit(cmd,user,cmd==='reset'?'':password,{
+        account:account.checked,remember:remember.checked,auto:auto.checked,
+        next:cmd==='change'?el('next').value:undefined
+      });
+      pw.value=el('next').value=el('again').value='';
+      showPassword(false);
+      const result=await reply;
+      if(result?.ok&&cmd==='change'){
+        saved={};remember.checked=auto.checked=false;action='login';render();
+        msg.textContent='密码已修改，请用新密码登录。';
+      }else if(!result?.ok){
+        if(cmd==='resume'){saved={};auto.checked=remember.checked=false;refresh()}
+        msg.textContent=result?.message||'登录未完成。';
+      }
+    }catch{msg.textContent='无法连接登录窗口，请关闭后重试。'}
+    finally{
+      for(const input of [name,pw,remember,auto,account,submit,el('toggle')])input.disabled=false;
     }
   }
-  const local=mode==='local';
-  byId('badge').textContent=local?'本机测试 · 数据独立':'员工工作区';
-  byId('label').textContent=local?'本机账号':'员工邮箱';
-  byId('name').type=local?'text':'email';
-  byId('name').maxLength=local?32:254;
-  byId('password').maxLength=local?128:256;
-  byId('name').placeholder=local?'请输入本机测试账号':'请输入已验证的邮箱';
-  byId('toggle').hidden=!local;
-  function render(){
-    const create=action==='register';
-    byId('title').textContent=create?'创建本机测试账号':(local?'本机登录':'员工登录');
-    byId('help').textContent=create?'账号至少 3 个字符，密码至少 10 位。':
-      (local?'仅在本机使用，与云端员工账号分开。':'请使用已验证的员工邮箱和密码。');
-    byId('toggle').textContent=create?'已有本机账号，返回登录':'创建本机测试账号';
-    byId('submit').textContent=create?'创建并进入工作区':'登录工作区';
-    byId('password').value='';
-    byId('message').textContent='';
-  }
+  for(const [id,cmd] of Object.entries({signup:'register',reset:'reset',resend:'resend',legacy:'localLogin'}))
+    el(id).onclick=()=>run(cmd);
+  el('form').onsubmit=e=>{e.preventDefault();return run(action)};
   render();
-  byId('toggle').onclick=()=>{action=action==='register'?'login':'register';render();};
-  byId('form').onsubmit=async e=>{
-    e.preventDefault();
-    if(byId('submit').disabled)return;
-    byId('submit').disabled=byId('toggle').disabled=true;
-    byId('message').textContent='';
-    try{
-      const reply=window.employee.submit(action,byId('name').value,byId('password').value);
-      byId('password').value='';
-      const result=await reply;
-      if(result?.ok)return;
-      byId('message').textContent=result?.message||'登录未完成。';
-    }catch{byId('message').textContent='无法连接登录窗口，请关闭后重试。';}
-    byId('submit').disabled=byId('toggle').disabled=false;
-  };
-  byId('submit').disabled=false;
+  submit.disabled=false;
+  if(saved.auto&&canResume())await run('resume');
 }
-setup().catch(()=>{byId('message').textContent='无法加载登录配置。';});
+setup().catch(()=>{el('message').textContent='无法加载登录配置。';});

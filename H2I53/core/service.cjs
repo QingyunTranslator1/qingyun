@@ -42,7 +42,7 @@ function createJournal(directory, storage) {
 function createService({directory,storage,platform=process.platform,fetcher=globalThis.fetch,locked,changed}) {
   const cloud=globalThis.qy56Cloud;
   const journal = createJournal(path.join(directory,'records'),storage);
-  let keys, profile, engine = 'off', generation = 0, setup = 0;
+  let keys, profile, engine = cloud?'deepl':'off', generation = 0, setup = 0;
   const pending = new Map();
   const quota = createQuotaService({getDeepL:()=>engine==='deepl'?profile:null,hasGoogle:()=>engine==='google',fetcher});
   function keyStore() {

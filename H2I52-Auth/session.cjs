@@ -22,7 +22,7 @@ function bindEmployee(app,base,identity) {
   return primary;
 }
 
-function createSession(identity, app, BrowserWindow) {
+function createSession(identity, app, BrowserWindow,clearLogin=()=>{}) {
   const {mode,label}=validate(identity);
   let locked=false;
   function conceal(win) {
@@ -32,6 +32,7 @@ function createSession(identity, app, BrowserWindow) {
   }
   async function logout(stop) {
     if (locked) return;
+    clearLogin();
     locked=true;
     app.on('browser-window-created',(_event,win)=>conceal(win));
     BrowserWindow.getAllWindows().forEach(conceal);

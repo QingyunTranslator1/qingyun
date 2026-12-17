@@ -8,7 +8,7 @@
   <script defer src="login.js"></script>
 </head>
 <body>
-<header><b>Q</b> 青云翻译器 <small>H2I.56 Fix01</small></header>
+<header><b>Q</b> 青云翻译器 <small>H2I.56 Fix02</small></header>
 <main>
   <span id="badge">正在检查登录配置</span>
   <h1 id="title">员工登录</h1>
@@ -18,12 +18,22 @@
     <input id="name" maxlength="254" required autofocus spellcheck="false" autocomplete="off">
     <label for="password">密码</label>
     <input type="password" id="password" required maxlength="256" autocomplete="off">
+    <button type="button" id="reveal" aria-pressed="false">显示</button>
+    <section id="newFields" hidden>
+      <label for="next">新密码</label><input type="password" id="next" maxlength="128" placeholder="12 至 128 位" autocomplete="new-password">
+      <label for="again">确认新密码</label><input type="password" id="again" maxlength="128" autocomplete="new-password">
+    </section>
+    <section id="choices" hidden>
+      <label><input type="checkbox" id="account" checked>记住账号</label>
+      <label title="本机加密保存登录凭证"><input type="checkbox" id="remember">记住密码</label>
+      <label><input type="checkbox" id="auto">自动登录</label>
+    </section>
     <p id="message" role="alert"></p>
     <button id="submit" disabled>登录工作区</button>
   </form>
   <button id="toggle" type="button" hidden>创建本机测试账号</button>
-<div id="cloudTools" hidden><button id="signup">注册</button><button id="reset">找回密码</button><button id="resend">重发验证</button><button id="legacy">本机登录</button></div>
+<div id="cloudTools" hidden><button id="change">修改密码</button><button id="signup">注册</button><button id="reset">找回密码</button><button id="resend">重发验证</button><button id="legacy">本机登录</button></div>
 </main>
-<footer>旧版 Signal 资料单独保留，不会自动导入。</footer>
+<footer>云端登录后默认启用共享 DeepL，翻译可见英文和提交的中文草稿，可能消耗额度。</footer>
 </body>
 </html>

@@ -130,6 +130,7 @@ const qingyunSignalProfiles = qingyunProfileRegistry.list();`],
     'check-associations': async () => {`],
   ]);
   require('./fix03.cjs').apply(patch);
+  require('./fix56.cjs').apply(patch);
   console.info('H2I53_SIGNAL_TEXT_TRANSLATION_PATCHED');
 }
 if (require.main===module) install(process.argv[2]);
