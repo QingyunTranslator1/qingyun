@@ -277,7 +277,9 @@
         action.disabled=true;
         try {
           const reply=await api.translation({action:'openWeb',id:account.id});
-          if(!reply?.ok) inform('未能打开 WhatsApp，请检查网络。');
+          if(!reply?.ok) inform(reply?.status
+            ? 'WhatsApp 返回 HTTP '+reply.status+'，请记录状态码，稍后点击打开重试。'
+            : 'WhatsApp 加载失败，请检查网络后重新打开。');
         } catch {inform('打开失败。');}
         finally {action.disabled=false;}
       };
