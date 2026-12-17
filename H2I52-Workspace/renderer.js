@@ -633,7 +633,7 @@
     byId('qy-cancel').disabled=byId('qy-enable').disabled=false;
     reflect(result);
     if (!result || result.error) {
-      byId('qy-info').textContent='操作失败，请检查密钥、系统加密和网络。';
+      byId('qy-info').textContent=shared&&engine.value==='deepl'?'共享额度连接失败，请检查网关配置和登录状态。':'操作失败，请检查密钥、系统加密和网络。';
       return;
     }
     settings.close();

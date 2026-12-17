@@ -1,7 +1,7 @@
 'use strict';
 exports.apply=patch=>{
   patch('app/main.main.ts',[
-    ['统一工作台 H2I.53 Fix02','统一工作台 H2I.55'],
+    ['统一工作台 H2I.53 Fix02','统一工作台 H2I.56'],
     ["import { ChallengeMainHandler } from '../ts/main/challengeMain.main.ts';",''],
     [`const challengeHandler = new ChallengeMainHandler(
   config.has('hardcodedCaptchaForLocalTestingOnly')
