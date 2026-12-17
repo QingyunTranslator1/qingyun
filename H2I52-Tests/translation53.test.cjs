@@ -149,3 +149,19 @@ test('53 C Google session uses independent results and correct direction',async 
   assert.equal((await f.translate({...draft,generation:2})).text,'Morning');
   assert.equal(f.calls[2].source,'zh-CN');assert.equal(f.calls[2].target,'en');
 });
+
+test('WA Fix07 protected Hello supports one explicit retry and then reuses the paid result',async t=>{
+  const f=fixture(t);
+  await f.enable();
+  const text={...row,text:'Hello',direction:'outgoing'};
+  const translate=opts=>f.translate({...text,...opts},'wa/account');
+  f.error=true;
+  assert.equal((await translate()).uncertain,true);
+  f.error=false;
+  assert.deepEqual(await translate(),{uncertain:true,protected:true});
+  assert.equal(f.calls.length,1);
+  f.reply='你好';
+  assert.equal((await translate({retry:true})).text,'你好');
+  assert.equal((await translate({id:'new',direction:'incoming'})).text,'你好');
+  assert.equal(f.calls.length,2);
+});

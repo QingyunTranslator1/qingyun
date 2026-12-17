@@ -9,6 +9,7 @@ test('WhatsApp history, draft and send safety',async()=>{
   const events={},sent=[],translated=[];
   let focused=false,change=false,acceptPaste=false,rejectWrite=false;
   const panels=[];
+  let tick,protectedMode=false,retries=0,requests=0,retryButton;
   class DataTransfer{setData(_,value){this.value=value;}}
   class ClipboardEvent{constructor(_,opts){this.data=opts.clipboardData;}}
   const title={textContent:'Alice'};
@@ -16,8 +17,8 @@ test('WhatsApp history, draft and send safety',async()=>{
   const button={getAttribute:()=>null,contains:t=>t===button,click:()=>sent.push(box.innerText)};
   const rows=['incoming','outgoing'].map(direction=>{
     const body={innerText:'Hello',isConnected:true,getClientRects:()=>[{}],
-      getBoundingClientRect:()=>({top:10,bottom:40}),after:el=>translated.push([direction,el.textContent])};
-    return {matches:()=>true,closest:()=>direction==='incoming'?null:{dataset:{id:'true_123'}},
+      getBoundingClientRect:()=>({top:10,bottom:40}),after:el=>{el.isConnected=true;if(el.field)retryButton=el.field;else translated.push([direction,el.textContent]);}};
+    return {matches:()=>true,closest:q=>q!=='[data-id]'||direction==='incoming'?null:{dataset:{id:'true_123'}},
       
       querySelector:q=>q==='[data-qy55]'?null:body};
   });
@@ -33,12 +34,17 @@ test('WhatsApp history, draft and send safety',async()=>{
   const ipcRenderer={on:(key,fn)=>events[key]=fn,invoke:async(_,req)=>{
     if(req.action==='state')return {active:true,shown:true,engine:'off',revision:0,rules:{}};
     if(req.action==='confirm')return {ok:true};
+    if(protectedMode){
+      requests++;
+      if(req.retry)retries++;
+      else if(req.direction==='outgoing')return {uncertain:true,protected:true};
+    }
     if(change)title.textContent='Bob';
     return {text:req.direction==='draft'?'Hi':'你好'};
   }};
   vm.runInNewContext(source,{document,DataTransfer,ClipboardEvent,process:{isMainFrame:true},location:{origin:'https://web.whatsapp.com'},
     require:()=>({ipcRenderer}),window:{addEventListener:(key,fn)=>events[key]=fn},
-    innerHeight:500,setInterval(){},setTimeout(){},requestAnimationFrame:fn=>fn(),
+    innerHeight:500,setInterval(fn){tick=fn;},setTimeout(){},requestAnimationFrame:fn=>fn(),
     getSelection:()=>({removeAllRanges(){},addRange(){}})});
   await new Promise(setImmediate);
   events['qy55:state']({}, {active:true,shown:true,engine:'google',revision:1,generation:1,
@@ -53,10 +59,23 @@ test('WhatsApp history, draft and send safety',async()=>{
       preventDefault(){blocked=true;},stopImmediatePropagation(){}});
     return blocked;
   }
+  protectedMode=true;
+  events['qy55:state']({}, {active:true,shown:true,engine:'google',revision:2,generation:1,
+    rules:{incoming:true,outgoing:true,draft:true}});
+  await new Promise(setImmediate);
+  tick();
+  await new Promise(setImmediate);
+  assert.equal(requests,2);
+  assert.match(retryButton.textContent,/计费保护/);
+  retryButton.onclick({isTrusted:true,preventDefault(){},stopPropagation(){}});
+  await new Promise(setImmediate);
+  assert.equal(retries,1);
+  assert.equal(requests,3);
+  protectedMode=false;
   assert.equal(await send('keydown','Hello'),false);
   assert.equal(await send('keydown','你好'),true);
   assert.equal(await send('click','你好'),true);
-  events['qy55:state']({}, {active:true,shown:true,engine:'google',revision:2,generation:1,
+  events['qy55:state']({}, {active:true,shown:true,engine:'google',revision:3,generation:1,
     rules:{incoming:true,outgoing:true,draft:true,preview:true}});
   rejectWrite=true;
   await send('click','早上好');

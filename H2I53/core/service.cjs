@@ -106,7 +106,8 @@ function createService({directory,storage,platform=process.platform,fetcher=glob
     if (!result) {
       let task=pending.get(content);
       if (!task) {
-        if (result==='' && retry!==true) return {uncertain:true};
+        if (result==='' && retry!==true) return owner.startsWith('wa/')&&!outgoing
+          ?{uncertain:true,protected:true}:{uncertain:true};
         if (pending.size>=2) return {busy:true};
         journal.write(content,'');
         task=(async()=>{

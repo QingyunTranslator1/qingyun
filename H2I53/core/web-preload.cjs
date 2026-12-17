@@ -3,6 +3,7 @@ const {ipcRenderer}=require('electron');
 if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
   let state,job,version=0,scanning=false;
   const seen=new WeakMap();
+  let badge;
   let shown=false;
   const editor=()=>document.querySelector('#main footer [contenteditable="true"][role="textbox"],#main footer [contenteditable="true"][data-lexical-editor]');
   const chat=()=>{
@@ -16,6 +17,7 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
     if(!next?.rules||!Number.isInteger(next.revision)||state&&next.revision<state.revision)return;
     shown=next.shown;
     if(state?.revision===next.revision){void scan();return;}
+    badge?.remove();badge=null;
     state=next;
     document.querySelectorAll('[data-qy55]').forEach(el=>el.remove());
     void scan();
@@ -40,75 +42,107 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
   const messageId=row=>(row.closest('[data-id]')||row.querySelector('[data-id]'))?.dataset?.id||'visible-message';
   const rowsSelector='#main :is(.message-in,.message-out,[data-id^="true_"],[data-id^="false_"])';
   function messageBody(row){
-    const container=row.querySelector('[data-pre-plain-text]')||row;
-    return container.querySelector?.('[data-testid="msg-text"],.selectable-text,[data-testid="selectable-text"]')||
-      row.querySelector('[data-testid="msg-text"],.selectable-text,[data-pre-plain-text] [dir="auto"]');
+    const wrap=row.querySelector('[data-pre-plain-text]');
+    const selector='.selectable-text,[data-testid="msg-text"],[data-testid="selectable-text"],[data-lexical-text="true"]';
+    return wrap?.querySelector?.(selector)||row.querySelector(selector)||
+      wrap?.querySelector?.('span[dir],div[dir]')||wrap;
   }
   const readText=body=>(body?.innerText||body?.textContent||'').trim();
-  let warnedRules,missingSince=0;
-
-  let lastWarning=0;
-  function warn(message){
-    if(Date.now()-lastWarning>30000){lastWarning=Date.now();note(message);}
+  function status(label){
+    if(!document.body||!editor()){badge?.remove();badge=null;return;}
+    if(!badge?.isConnected){
+      badge=document.createElement('div');
+      badge.style.cssText='position:fixed;left:50%;bottom:78px;z-index:99990;padding:3px 9px;border-radius:10px;background:#134e45;color:white;font:12px sans-serif;pointer-events:none';
+      document.body.append(badge);
+    }
+    if(badge.textContent!==label)badge.textContent=label;
   }
-  async function scan() {
+  function display(body,entry){
+    const el=document.createElement('span');
+    el.dataset.qy55='1';
+    el.dir='auto';
+    el.style.cssText='display:block!important;clear:both;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;border-top:1px solid #80808055;margin-top:4px;padding:4px 0;font-size:14px;line-height:1.45;color:inherit;visibility:visible';
+    if(entry.result.uncertain){
+      const button=document.createElement('button');
+      button.type='button';
+      button.style.cssText='color:inherit;font-size:12px;text-decoration:underline;cursor:pointer';
+      const reason=entry.result.protected?'计费保护':'请求结果未知';
+      button.textContent=reason+' · 重试此条（可能再次计费）';
+      button.onclick=e=>{
+        e.preventDefault();e.stopPropagation();
+        if(!e.isTrusted||seen.get(body)!==entry||entry.s!==state||!shown||readText(body)!==entry.text||chat()!==entry.chat)return;
+        entry.retry=true;
+        button.disabled=true;
+        button.textContent='正在重试…';
+        void scan();
+      };
+      el.append(button);
+    }else el.textContent=entry.result.text;
+    // Stay inside the message text column, before the timestamp.
+    body.after(el);
+    entry.el=el;
+  }
+  async function scan(){
     const s=state;
     if(scanning||!s?.active||s.engine==='off'||!shown)return;
     scanning=true;
-    try {
+    try{
       const visited=new Set();
-      const rows=document.querySelectorAll(rowsSelector);
-      let recognized=false;
-      for(const row of rows) {
+      const rows=document.querySelectorAll(rowsSelector+',#main [data-pre-plain-text]');
+      let english=0,done=0,held=0,disabled=0,unchanged=0,problem='';
+      for(const candidate of rows){
         if(state!==s||!shown)break;
-        const id=messageId(row);
-        const direction=id.startsWith('true_')?'outgoing':id.startsWith('false_')?'incoming':
-          row.matches('.message-in')?'incoming':'outgoing';
-        if(!s.rules[direction]){
-          recognized=true;
-          if(direction==='outgoing'&&warnedRules!==s){
-            warnedRules=s;
-            note('已发英文对照已关闭，请在本账号翻译设置中开启。');
-          }
-          continue;
-        }
+        const row=candidate.closest?.('.message-in,.message-out')||candidate;
         const body=messageBody(row);
         if(!body||visited.has(body))continue;
-        recognized=true;
         visited.add(body);
+        const id=messageId(row);
+        const direction=id.startsWith('true_')?'outgoing':id.startsWith('false_')?'incoming':
+          row.matches('.message-in')?'incoming':row.matches('.message-out')?'outgoing':null;
         const text=readText(body);
-        const before=body&&seen.get(body);
-        const old=row.querySelector('[data-qy55]');
-        if(old&&before?.id===id&&before.text===text&&before.s===s)continue;
-        old?.remove();
-        if(!id||!text||text.length>4000||!/[a-z]/i.test(text))continue;
+        let entry=seen.get(body);
+        if(entry&&(entry.s!==s||entry.text!==text||entry.id!==id||entry.chat!==chat())){
+          entry.el?.remove();seen.delete(body);entry=null;
+        }
+        if(!text||text.length>4000||!/[a-z]/i.test(text))continue;
         const rect=body.getClientRects().length?body.getBoundingClientRect():row.getBoundingClientRect();
         if(rect.bottom<=0||rect.top>=innerHeight)continue;
-        if(before?.s===s&&before.text===text&&before.id===id&&before.skip)continue;
-        const result=await invoke({revision:s.revision,generation:s.generation,action:'translate',
-          chat:chat()||id.slice(0,256),id:id.slice(0,256),text,direction});
-        if(result.busy||result.inactive)break;
-        if(result.error){warn('历史消息翻译失败，请检查翻译设置。');break;}
-        if(!body.isConnected||state!==s||messageId(row)!==id||readText(body)!==text)continue;
-        if(result.uncertain)warn('部分消息翻译失败，请检查密钥、额度和网络。');
-        const skip=!result.text||text===result.text;
-        seen.set(body,{s,text,id,skip});
-        if(skip)continue;
-        const el=document.createElement('span');
-        el.dataset.qy55='1';
-        el.style.cssText='display:block;border-top:1px solid #80808055;margin-top:5px;padding-top:4px;opacity:.85;white-space:pre-wrap;user-select:none';
-        el.textContent=result.text;
-        el.dir='auto';
-        const anchor=body.closest?.('[data-pre-plain-text]')||body;
-        anchor.after(el);
+        english++;
+        if(!direction){problem='方向未识别';continue;}
+        if(!s.rules[direction]){disabled++;continue;}
+        if(!entry||entry.retry){
+          const name=chat();
+          const retry=entry?.retry===true;
+          if(entry)entry.retry=false;
+          status('正在翻译 · '+english);
+          const result=await invoke({revision:s.revision,generation:s.generation,action:'translate',
+            chat:name||id.slice(0,256),id:id.slice(0,256),text,direction,retry});
+          if(!body.isConnected||state!==s||!shown||chat()!==name||messageId(row)!==id||readText(body)!==text)continue;
+          entry?.el?.remove();
+          if(result.busy||result.inactive||result.error||result.skip){
+            problem=result.busy?'服务忙':result.inactive?'会话未激活':result.skip?'规则跳过':'请求失败';
+            
+            break;
+          }
+          entry={s,id,text,chat:name,result};
+          seen.set(body,entry);
+        }
+        if(entry.result.uncertain)held++;
+        else if(!entry.result.text||entry.result.text===text){unchanged++;continue;}
+        else done++;
+        if(!entry.el?.isConnected)display(body,entry);
       }
-      if(recognized||!editor()||state!==s)missingSince=0;
-      else if(!missingSince)missingSince=Date.now();
-      else if(Date.now()-missingSince>5000){
-        warn(rows.length?'未识别到历史消息正文（WS02）':'未找到历史消息气泡（WS01）');
-        missingSince=Date.now()+120000;
-      }
-    } finally {scanning=false;}
+      if(state!==s||!shown)return;
+      const summary=['英文 '+english,'已译 '+done];
+      if(!rows.length)summary.push('WS01');
+      else if(!visited.size)summary.push('WS02');
+      if(disabled)summary.push('规则关闭 '+disabled);
+      if(held)summary.push('待重试 '+held);
+      if(unchanged)summary.push('返回原文 '+unchanged);
+      if(problem)summary.push(problem);
+      status(summary.join(' · '));
+    }catch{status('消息处理异常 · WS03');}
+    finally{scanning=false;}
   }
   setInterval(()=>{if(!state)void sync();else void scan();},1200);
   document.addEventListener('input',()=>{if(!writing)version++;},true);
