@@ -4,7 +4,7 @@ const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {loadMode,createIdentityService}=require('./identity.cjs');
 const {finishLogin}=require('./handoff.cjs');
-exports.openLogin=function openLogin(base,nonce) {
+exports.openLogin=function openLogin(base,nonce,transferKey) {
   const config=loadMode(__dirname);
   let session;
   const auth=createIdentityService({base,config,onSession:s=>{session=s}});
@@ -39,10 +39,9 @@ exports.openLogin=function openLogin(base,nonce) {
         const identity=action==='localLogin'?await local.submit('login',name,password):await auth.submit(action,name,password);
         if (!allowed(event)) return {ok:false};
         if(identity.mode==='firebase'){
-          const secure=require('electron').safeStorage;
-          if(!secure.isEncryptionAvailable())throw Error('系统加密不可用');
-          const sealed=secure.encryptString(JSON.stringify({...session,key:identity.key,nonce}));
-          finishLogin(base,nonce,identity,sealed.toString('base64'));
+          const sealed=require('./transfer.cjs').seal(transferKey,nonce,identity,session);
+          finishLogin(base,nonce,identity,sealed);
+          transferKey=session=null;
         }else finishLogin(base,nonce,identity);
         finished=true;
         win.hide();

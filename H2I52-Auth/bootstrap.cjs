@@ -7,7 +7,10 @@ const {bindEmployee,setDirectory,createSession}=require('./session.cjs');
 const {waitForLogin}=require('./handoff.cjs');
 const {loadMode}=require('./identity.cjs');
 
+let stage='启动登录窗口';
 function start() {
+  let transferKey=process.env.QY56_TRANSFER_KEY;
+  delete process.env.QY56_TRANSFER_KEY;
   const base=path.join(app.getPath('appData'),'QingyunEmployees');
   app.setName('青云翻译器');
   const nonce=process.env.QY52_LOGIN_NONCE;
@@ -15,7 +18,7 @@ function start() {
   if (nonce) {
     setDirectory(app,'userData',path.join(base,'login'));
     setDirectory(app,'sessionData',path.join(base,'login'));
-    require('./login-main.cjs').openLogin(base,nonce);
+    require('./login-main.cjs').openLogin(base,nonce,transferKey);
     return;
   }
   const smoke=process.env.GITHUB_ACTIONS==='true' && process.env.QINGYUN_H2I49_SMOKE==='1';
@@ -31,30 +34,29 @@ function start() {
     const mode=loadMode(__dirname).mode;
     // Signal registers privileged protocols before app.ready. Keep its entry
     // synchronous and give the login window a separate Electron event loop.
+    transferKey=require('node:crypto').randomBytes(32).toString('hex');
     identity=waitForLogin(base,challenge=>spawnSync(process.execPath,[],{
-      env:{...process.env,QY52_LOGIN_NONCE:challenge},stdio:'ignore'
+      env:{...process.env,QY52_LOGIN_NONCE:challenge,QY56_TRANSFER_KEY:transferKey},stdio:'ignore'
     }),(sealed,nonce)=>{packet={sealed,nonce}});
     if (!identity) return app.exit(0);
     if (identity.mode!==mode && !(mode==='firebase'&&identity.mode==='local')) throw Error('登录模式发生变化。');
   }
+  stage="打开员工目录";
   bindEmployee(app,root,identity);
   if(identity.mode==='firebase'){
-    const {safeStorage}=require('electron');
-    const config=loadMode(__dirname);
-    const auth=require('./firebase-auth.cjs').createFirebaseAuth(config);
-    const ready=app.whenReady().then(()=>{
-      const session=JSON.parse(safeStorage.decryptString(Buffer.from(packet.sealed,'base64')));
-      if(session.key!==identity.key||session.nonce!==packet.nonce)throw Error('登录状态异常');
-      packet=null;
-      return require('./cloud56.cjs').connect(session,auth);
-    });
-    ready.catch(()=>app.exit(1));
-    globalThis.qy56Cloud=Object.fromEntries(['quota','translate','sync'].map(k=>[k,async(...args)=>(await ready)[k](...args)]));
+    stage='验证登录交接信息';
+    const session=require('./transfer.cjs').open(transferKey,packet.nonce,identity,packet.sealed);
+    transferKey=packet=null;
+    stage='读取云端配置，请检查程序旁的 gateway-config.json 和 firebase-config.json';
+    const auth=require('./firebase-auth.cjs').createFirebaseAuth(loadMode(__dirname));
+    const cloud=require('./cloud56.cjs').connect(session,auth);
+    globalThis.qy56Cloud={quota:cloud.quota,translate:cloud.translate,sync:cloud.sync};
   }
+  stage='加载主工作区';
   require('./active.cjs').install(createSession(identity,app,BrowserWindow));
   require('../../bundles/main.js');
 }
 try { start(); } catch {
-  dialog.showErrorBox('青云翻译器 H2I.53 Fix03','无法安全打开员工工作区。请检查登录配置和目录权限，原有数据已保留。');
+  dialog.showErrorBox('青云翻译器 H2I.56 Fix01','启动失败 · '+stage+'。原有数据已保留。');
   app.exit(1);
 }
