@@ -522,12 +522,32 @@
   const byId=id=>document.getElementById(id);
   const settings=byId('qy-dialog'), engine=byId('qy-engine'), key=byId('qy-key');
   const quotaButton=byId('global-quota-refresh');
-  let version=-1;
+  let version=-1,shared=false;
+  for(const action of ['pull','push']){
+    byId(action).onclick=async()=>{
+      const pull=action==='pull';
+      if(!window.confirm(pull?'用云端规则覆盖本机全局及平台规则？':'上传本机已保存的全局及平台规则？'))return;
+      byId('pull').disabled=byId('push').disabled=true;
+      try{
+        const reply=await api.translation({action});
+        if(reply.ok&&pull)await rules('rules');
+        byId('qy-info').textContent=reply.empty?'云端尚无规则':reply.conflict?'云端已有其他版本，请先下载再修改。':reply.ok?'同步成功':'同步失败，请检查网络和网关版本。';
+      }catch{byId('qy-info').textContent='同步失败'}
+      finally{byId('pull').disabled=byId('push').disabled=false}
+    };
+  }
   function reflect(s) {
     if (!s?.engine || s.generation<version) return;
     version=s.generation;
+    if(s.shared&&!shared){
+      shared=true;
+      engine.querySelector('option[value="deepl"]').textContent='DeepL · 共享额度';
+      byId('cloudRules').hidden=false;
+      quotaButton.title='刷新共享额度';
+      engine.onchange();
+    }
     const deep=s.engine==='deepl';
-    document.querySelector('.global-quota-label').textContent=deep?'DeepL 个人剩余额度':
+    document.querySelector('.global-quota-label').textContent=deep?(shared?'DeepL 共享剩余额度':'DeepL 个人剩余额度'):
       s.engine==='google'?'Google Cloud':'翻译服务';
     byId('global-quota-value').textContent=deep?(s.remaining?.toLocaleString()??'--'):
       s.engine==='google'?'已启用':'已关闭';
@@ -543,7 +563,8 @@
   engine.onchange=()=>{
     key.value='';
     key.placeholder=engine.value==='google'?'本次登录使用 Google API 密钥':'留空使用已保存的 DeepL 密钥';
-    byId('qy-save').hidden=engine.value!=='deepl';
+    key.parentElement.hidden=shared&&engine.value==='deepl';
+    byId('qy-save').hidden=shared||engine.value!=='deepl';
     byId('qy-consent').checked=false;
   };
   const scope=byId('scope');

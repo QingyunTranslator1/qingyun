@@ -82,7 +82,7 @@ for (const newline of ['\n','\r\n']) {
     assert.match(code,/qy52Session\.logout\(\(\) => qingyunRuntimeRegistry\.stopAll\(\)\)/);
     assert.equal(cfg.appId,'com.qingyun.translator');
     assert.ok(cfg.files.includes('h2i49/**'));
-    assert.match(cfg.productName,/青云翻译器 H2I\.55/);
+    assert.match(cfg.productName,/青云翻译器 H2I\.56/);
     const workflow=fs.readFileSync(path.join(lab,'.github/workflows/H2I52-Windows.yml'),'utf8');
     assert.ok(workflow.includes(cfg.directories.output+'/win-unpacked/'+cfg.win.executableName+'.exe'));
     for (const [,file] of workflow.matchAll(/qingyun-lab\/([\w./-]+\.cjs)/g)) {

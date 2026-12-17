@@ -6,12 +6,14 @@ const {loadMode,createIdentityService}=require('./identity.cjs');
 const {finishLogin}=require('./handoff.cjs');
 exports.openLogin=function openLogin(base,nonce) {
   const config=loadMode(__dirname);
-  const auth=createIdentityService({base,config});
+  let session;
+  const auth=createIdentityService({base,config,onSession:s=>{session=s}});
+  const local=createIdentityService({base,config:{mode:'local'}});
   const url=pathToFileURL(path.join(__dirname,'auth.html')).href;
   let finished=false;
   app.whenReady().then(async()=>{
     const win=new BrowserWindow({
-      title:'青云翻译器 · 员工登录',width:480,height:628,useContentSize:true,
+      title:'青云翻译器 · 员工登录',width:480,height:712,useContentSize:true,
       resizable:false,autoHideMenuBar:true,show:false,backgroundColor:'#f4f5fc',
       webPreferences:{preload:path.join(__dirname,'auth-preload.cjs'),
         partition:'qy52-login',sandbox:true,contextIsolation:true,nodeIntegration:false,
@@ -28,9 +30,20 @@ exports.openLogin=function openLogin(base,nonce) {
     ipcMain.handle('qy52:login',async(event,action,name,password)=>{
       if (!allowed(event)) return {ok:false};
       try {
-        const identity=await auth.submit(action,name,password);
+        if(config.mode==='firebase'&&['reset','resend'].includes(action)){
+          const api=require('./firebase-auth.cjs').createFirebaseAuth(config);
+          if(action==='reset')await api.resetPassword(name);
+          else await api.resendVerification((await api.login(name,password)).idToken);
+          return {ok:false,message:'请查收邮件，包括垃圾邮件文件夹。'};
+        }
+        const identity=action==='localLogin'?await local.submit('login',name,password):await auth.submit(action,name,password);
         if (!allowed(event)) return {ok:false};
-        finishLogin(base,nonce,identity);
+        if(identity.mode==='firebase'){
+          const secure=require('electron').safeStorage;
+          if(!secure.isEncryptionAvailable())throw Error('系统加密不可用');
+          const sealed=secure.encryptString(JSON.stringify({...session,key:identity.key,nonce}));
+          finishLogin(base,nonce,identity,sealed.toString('base64'));
+        }else finishLogin(base,nonce,identity);
         finished=true;
         win.hide();
         setImmediate(()=>app.exit(0));

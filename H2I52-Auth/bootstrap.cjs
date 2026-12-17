@@ -19,7 +19,7 @@ function start() {
     return;
   }
   const smoke=process.env.GITHUB_ACTIONS==='true' && process.env.QINGYUN_H2I49_SMOKE==='1';
-  let identity;
+  let identity,packet;
   let root=base;
   if (smoke) {
     // Always choose a new throwaway directory. This path cannot open a real workspace.
@@ -33,11 +33,24 @@ function start() {
     // synchronous and give the login window a separate Electron event loop.
     identity=waitForLogin(base,challenge=>spawnSync(process.execPath,[],{
       env:{...process.env,QY52_LOGIN_NONCE:challenge},stdio:'ignore'
-    }));
+    }),(sealed,nonce)=>{packet={sealed,nonce}});
     if (!identity) return app.exit(0);
-    if (identity.mode!==mode) throw Error('登录模式发生变化。');
+    if (identity.mode!==mode && !(mode==='firebase'&&identity.mode==='local')) throw Error('登录模式发生变化。');
   }
   bindEmployee(app,root,identity);
+  if(identity.mode==='firebase'){
+    const {safeStorage}=require('electron');
+    const config=loadMode(__dirname);
+    const auth=require('./firebase-auth.cjs').createFirebaseAuth(config);
+    const ready=app.whenReady().then(()=>{
+      const session=JSON.parse(safeStorage.decryptString(Buffer.from(packet.sealed,'base64')));
+      if(session.key!==identity.key||session.nonce!==packet.nonce)throw Error('登录状态异常');
+      packet=null;
+      return require('./cloud56.cjs').connect(session,auth);
+    });
+    ready.catch(()=>app.exit(1));
+    globalThis.qy56Cloud=Object.fromEntries(['quota','translate','sync'].map(k=>[k,async(...args)=>(await ready)[k](...args)]));
+  }
   require('./active.cjs').install(createSession(identity,app,BrowserWindow));
   require('../../bundles/main.js');
 }

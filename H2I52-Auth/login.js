@@ -4,6 +4,21 @@ let action='login';
 async function setup(){
   const mode=await window.employee.mode();
   if (!['firebase','local'].includes(mode)) throw Error();
+  if(mode==='firebase'){
+    byId('cloudTools').hidden=false;
+    for(const [id,cmd] of Object.entries({signup:'register',reset:'reset',resend:'resend',legacy:'localLogin'})){
+      byId(id).onclick=async()=>{
+        if(byId('submit').disabled)return;
+        const name=byId('name').value.trim(),pw=byId('password').value;
+        if(!name||(!pw&&cmd!=='reset')){byId('message').textContent='请先填写账号和密码，注册密码至少 12 位。';return}
+        byId('submit').disabled=true;
+        byId('password').value='';
+        try{const r=await window.employee.submit(cmd,name,cmd==='reset'?'':pw);byId('message').textContent=r.message||''}
+        catch{byId('message').textContent='连接失败'}
+        finally{byId('submit').disabled=false}
+      };
+    }
+  }
   const local=mode==='local';
   byId('badge').textContent=local?'本机测试 · 数据独立':'员工工作区';
   byId('label').textContent=local?'本机账号':'员工邮箱';

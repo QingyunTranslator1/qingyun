@@ -8,19 +8,19 @@ if (!Array.isArray(base.files) || !base.win || !base.directories) {
 
 module.exports = {
   ...base,
-  productName: '青云翻译器 H2I.55 统一控制中心测试',
+  productName: '青云翻译器 H2I.56 统一控制中心测试',
   directories: {
     ...base.directories,
-    output: 'qingyun-h2i55-unified-ui-output',
+    output: 'qingyun-h2i56-unified-ui-output',
   },
   win: {
     ...base.win,
-    executableName: 'QingyunTranslator-H2I55-UnifiedUI',
-    artifactName: 'QingyunTranslator-Windows-H2I55-UnifiedUI-' + '$' + '{arch}-' + '$' + '{version}.' + '$' + '{ext}',
+    executableName: 'QingyunTranslator-H2I56-UnifiedUI',
+    artifactName: 'QingyunTranslator-Windows-H2I56-UnifiedUI-' + '$' + '{arch}-' + '$' + '{version}.' + '$' + '{ext}',
   },
   extraMetadata: {
     ...base.extraMetadata,
     main: 'qingyun-shell/employee/bootstrap.cjs',
-    productName: '青云翻译器 H2I.55 统一控制中心测试',
+    productName: '青云翻译器 H2I.56 统一控制中心测试',
   },
 };

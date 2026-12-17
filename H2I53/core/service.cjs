@@ -40,6 +40,7 @@ function createJournal(directory, storage) {
 }
 
 function createService({directory,storage,platform=process.platform,fetcher=globalThis.fetch,locked,changed}) {
+  const cloud=globalThis.qy56Cloud;
   const journal = createJournal(path.join(directory,'records'),storage);
   let keys, profile, engine = 'off', generation = 0, setup = 0;
   const pending = new Map();
@@ -47,7 +48,7 @@ function createService({directory,storage,platform=process.platform,fetcher=glob
   function keyStore() {
     return keys ??= createDeepLKeyStore({directory,safeStorage:storage,platform});
   }
-  function status() { return {engine,generation}; }
+  function status() { return {engine,generation,...(cloud?{shared:true}:{})}; }
   function switchTo(next,value) {
     generation++;
     engine=next;
@@ -62,7 +63,7 @@ function createService({directory,storage,platform=process.platform,fetcher=glob
     if (req?.action==='quota') {
       if (engine!=='deepl') return status();
       const at=generation;
-      const data=await quota.read('deepl',true);
+      const data=cloud?await cloud.quota():await quota.read('deepl',true);
       if (at!==generation || locked()) fail('设置已变更');
       return {...status(),remaining:data.remaining,used:data.used};
     }
@@ -79,6 +80,11 @@ function createService({directory,storage,platform=process.platform,fetcher=glob
       const config=google.validateConfig({key:req.key});
       keyStore().clear();
       return switchTo('google',config);
+    }
+    if(cloud){
+      await cloud.quota();
+      if(locked()||attempt!==setup)fail('操作已取消');
+      return switchTo('deepl',null);
     }
     const key=deep.validateKey(req.key || keyStore().load()?.key);
     const {base}=await deep.testKey(key,fetcher);
@@ -112,7 +118,7 @@ function createService({directory,storage,platform=process.platform,fetcher=glob
         journal.write(content,'');
         task=(async()=>{
           const value=engine==='deepl'
-            ?await deep.translateDeepL(text,profile,from,to,fetcher)
+            ?(cloud?await cloud.translate(text,from,to):await deep.translateDeepL(text,profile,from,to,fetcher))
             :await google.translateGoogle(text,profile,outgoing?'zh-CN':'auto',outgoing?'en':'zh-CN',fetcher);
           journal.write(content,value);
           return value;

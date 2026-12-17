@@ -3,7 +3,7 @@ const path=require('node:path');
 const {createService}=require('./service.cjs');
 
 function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=()=>[]) {
-  let revision=0;
+  let revision=0,syncBusy=false;
   const prefs=require('./preferences.cjs').preferences(path.join(app.getPath('appData'),'qy55'),safeStorage);
   const web=require('./whatsapp.cjs').create({locked,accounts});
   const service=createService({
@@ -23,6 +23,22 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
   ipcMain.handle('qy53:settings',async(event,request)=>{
     try {
       if (!trustedShell(event) || locked()) return {error:true};
+      if(['pull','push'].includes(request?.action)){
+        const cloud=globalThis.qy56Cloud;
+        if(!cloud||syncBusy)return {error:true};
+        syncBusy=true;
+        try{
+          const before=JSON.stringify(prefs.snapshot());
+          const pull=request.action==='pull';
+          const r=await cloud.sync(pull?undefined:{version:prefs.version(),rules:prefs.snapshot()});
+          if(locked()||before!==JSON.stringify(prefs.snapshot()))return {error:true,conflict:true};
+          if(pull&&r.version===0)return {empty:true};
+          prefs.restore(pull?r.rules:prefs.snapshot(),r.version);
+          if(pull)notify(active()?.view.webContents);
+          return {ok:true};
+        }catch(e){return {error:true,conflict:e.message==='conflict'}}
+        finally{syncBusy=false}
+      }
       if(request?.action==='openWeb') return await web.open(request.id,event.sender);
       if(request?.action==='layoutWeb') return web.layout(request.id,request.bounds,event.sender);
       if(request?.action==='closeWeb') return web.close(request.id);
@@ -31,6 +47,7 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
         const list=accounts();
         if(!['all','signal','whatsapp'].includes(scope)&&!list.some(a=>a.platformId+'/'+a.id===scope)) return {error:true};
         if(request.action==='saveRules') {
+          if(syncBusy)return {error:true};
           prefs.update(scope,request.value);
           notify(active()?.view.webContents);
         }

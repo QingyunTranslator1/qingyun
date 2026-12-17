@@ -29,6 +29,25 @@ function preferences(directory,storage) {
     const [platform,id]=scope.split('/');
     return {rules:read(platform,id),custom:Object.hasOwn(data,scope)};
   }
-  return {read,update,describe};
+  const scopes=['all','signal','whatsapp'];
+  function snapshot(){
+    read();
+    return Object.fromEntries(scopes.filter(k=>Object.hasOwn(data,k)).map(k=>[k,data[k]]));
+  }
+  function restore(rules,version){
+    read();
+    if(!rules||typeof rules!=='object'||Array.isArray(rules))throw Error('rules');
+    const next={...data,cloudVersion:version};
+    for(const scope of scopes)delete next[scope];
+    for(const [scope,r] of Object.entries(rules)){
+      if(!scopes.includes(scope)||!r||Object.keys(r).length!==4||
+        !Object.keys(defaults).every(k=>typeof r[k]==='boolean'))throw Error('rules');
+      next[scope]=r;
+    }
+    io.write(key,JSON.stringify(next));
+    data=next;
+  }
+  function version(){read();return data.cloudVersion||0}
+  return {read,update,describe,snapshot,restore,version};
 }
 module.exports={preferences};
