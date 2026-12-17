@@ -79,3 +79,26 @@ for (const mode of ['firebase','local']) {
     assert.equal(element('submit').disabled,false);
   });
 }
+test('cloud signup switches to verification and returns to login without keeping password',async()=>{
+  const nodes=new Map([...read('auth.html').matchAll(/id="([^"]+)"/g)].map(m=>[m[1],{value:''}]));
+  const el=id=>nodes.get(id),calls=[];
+  const employee={mode:async()=>'firebase',submit:async(cmd,email,pw)=>{
+    calls.push([cmd,email,pw]);
+    return cmd==='register'?{ok:false,registered:true,mailSent:true}:{ok:false,message:'已重发'};
+  }};
+  vm.runInNewContext(read('login.js'),{window:{employee},document:{getElementById:el}});
+  await new Promise(setImmediate);
+  el('name').value='sample@example.org';
+  el('password').value='123456';
+  await el('signup').onclick();
+  assert.equal(el('form').hidden,true);
+  assert.equal(el('verification').hidden,false);
+  assert.equal(el('password').value,'');
+  await el('verifyAgain').onclick();
+  assert.deepEqual(calls[1],['resend','sample@example.org','']);
+  assert.equal(el('verifyStatus').textContent,'已重发');
+  el('verifiedLogin').onclick();
+  assert.equal(el('form').hidden,false);
+  assert.equal(el('verification').hidden,true);
+  assert.equal(el('name').value,'sample@example.org');
+});

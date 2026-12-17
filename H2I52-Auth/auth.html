@@ -8,11 +8,18 @@
   <script defer src="login.js"></script>
 </head>
 <body>
-<header><b>Q</b> 青云翻译器 <small>H2I.56 Fix03</small></header>
+<header><b>Q</b> 青云翻译器 <small>H2I.56 Fix04</small></header>
 <main>
   <span id="badge">正在检查登录配置</span>
   <h1 id="title">员工登录</h1>
   <p id="help">登录后打开你的独立工作区。</p>
+  <section id="verification" hidden>
+    <strong id="verifyEmail"></strong>
+    <p id="verifyStatus" role="status"></p>
+    <button type="button" id="verifiedLogin">已验证，返回登录</button>
+    <button type="button" id="verifyAgain">重发验证邮件</button>
+    <button type="button" id="backLogin">更换邮箱</button>
+  </section>
   <form id="form" autocomplete="off">
     <label for="name" id="label">员工邮箱</label>
     <input id="name" maxlength="254" required autofocus spellcheck="false" autocomplete="off">

@@ -8,7 +8,7 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
   const web=require('./whatsapp.cjs').create({locked,accounts});
   const service=createService({
     directory:path.join(app.getPath('appData'),'qy53'),
-    storage:safeStorage,locked,changed:()=>notify(active()?.view.webContents)
+    storage:safeStorage,locked,accounts,changed:()=>notify(active()?.view.webContents)
   });
   function state(platform='signal',id=active()?.id) {
     return {...service.status(),revision,active:true,rules:prefs.read(platform,id)};

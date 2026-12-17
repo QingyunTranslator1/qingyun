@@ -46,7 +46,7 @@ exports.openLogin=function openLogin(base,nonce,transferKey) {
         }
         if(cloud&&action==='register'){
           const r=await api.register(email,password);
-          return {ok:false,message:r.mailSent?'注册成功，请点击邮箱验证链接后登录。':'注册成功，验证邮件发送失败，请点击重发验证。'};
+          return {ok:false,registered:true,mailSent:r.mailSent,message:r.mailSent?'注册成功，请点击邮箱验证链接后登录。':'注册成功，验证邮件发送失败，请点击重发验证。'};
         }
         if(config.mode==='firebase'&&['reset','resend'].includes(action)){
           if(action==='reset')await api.resetPassword(name);

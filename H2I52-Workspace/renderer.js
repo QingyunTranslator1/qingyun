@@ -372,7 +372,7 @@
 
     document.getElementById('platform-title').textContent = platform.name;
     document.getElementById('platform-status').textContent = state.groupReadOnly
-      ? '分组文件读取异常，已暂停写入并保留原文件' : platform.id==='whatsapp'?'内嵌聊天 · 账号独立存储 · Fix08':platform.statusLabel;
+      ? '分组文件读取异常，已暂停写入并保留原文件' : platform.id==='whatsapp'?'内嵌聊天 · 账号独立存储 · Fix04':platform.statusLabel;
     document.getElementById('platform-mark').textContent = platform.icon || 'Q';
     document.getElementById('platform-mark').className =
       'platform-mark ' + (platform.iconClass || '');

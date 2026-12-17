@@ -16,7 +16,7 @@ function install(root) {
   fs.cpSync(path.join(__dirname,'core'),path.join(root,'qingyun-shell','translate'),{recursive:true});
   fs.copyFileSync(path.join(__dirname,'ui','qy53.dom.tsx'),path.join(root,'ts','qy53.dom.tsx'));
   const voice=fs.readFileSync(path.join(__dirname,'ui','voice.ts'),'utf8');
-  fs.appendFileSync(path.join(root,'ts','qy53.dom.tsx'),'\n'+voice+"\nconnectVoice(audio=>invoke({action:'voice',audio,revision:state.revision,generation:state.generation}));\n");
+  fs.appendFileSync(path.join(root,'ts','qy53.dom.tsx'),'\n'+voice+"\n");
   fs.appendFileSync(path.join(root,'qingyun-shell','translate','web-preload.cjs'),
     "\nif(process.isMainFrame && location.origin==='https://web.whatsapp.com'){\n"+
     require('node:module').stripTypeScriptTypes(voice)+

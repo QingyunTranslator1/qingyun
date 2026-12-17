@@ -46,6 +46,32 @@ async function setup(){
   function toggle(next){if(!submit.disabled){action=action===next?'login':next;render()}}
   el('toggle').onclick=()=>toggle('register');
   el('change').onclick=()=>toggle('change');
+  function verification(show){
+    el('verification').hidden=!show;
+    el('form').hidden=show;
+    el('cloudTools').hidden=local||show;
+    action='login';
+    render();
+    el('badge').textContent=show?'注册成功':'员工工作区';
+    if(show){
+      el('title').textContent='请验证邮箱';
+      el('help').textContent='点击邮件中的链接完成验证，再回到这里登录。';
+      el('verifyEmail').textContent=name.value.trim();
+    }
+  }
+  el('verifyAgain').onclick=()=>run('resend');
+  el('verifiedLogin').onclick=()=>{
+    if(submit.disabled)return;
+    verification(false);
+    pw.focus?.();
+  };
+  el('backLogin').onclick=()=>{
+    if(submit.disabled)return;
+    name.value='';
+    name.oninput();
+    verification(false);
+    name.focus?.();
+  };
   async function forget(){
     if(saved.email){
       const reply=await api.submit('forget','','');
@@ -61,6 +87,7 @@ async function setup(){
   async function run(cmd){
     if(submit.disabled)return;
     const user=name.value.trim(),password=pw.value;
+    const msg=el('verification').hidden===false?el('verifyStatus'):el('message');
     if(cmd==='login'&&canResume()&&!password)cmd='resume';
     if(!user){msg.textContent=local?'请填写账号。':'请填写邮箱。';return}
     if(!local&&cmd==='register'&&password.length<6){msg.textContent='注册密码至少 6 位。';return}
@@ -77,7 +104,10 @@ async function setup(){
       pw.value=el('next').value=el('again').value='';
       showPassword(false);
       const result=await reply;
-      if(result?.ok&&cmd==='change'){
+      if(cmd==='register'&&!local&&result?.registered){
+        verification(true);
+        el('verifyStatus').textContent=result.mailSent?'验证邮件已发送。没收到请检查垃圾邮件，10 分钟内可直接重发。':'验证邮件发送失败，请点击重发验证邮件。';
+      }else if(result?.ok&&cmd==='change'){
         saved={};remember.checked=auto.checked=false;action='login';render();
         msg.textContent='密码已修改，请用新密码登录。';
       }else if(!result?.ok){

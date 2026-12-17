@@ -12,7 +12,10 @@ function subscribe(fn:()=>void) {
   observers.add(fn);
   return () => { observers.delete(fn); };
 }
-export function qy53Connect(call:Call) { invoke = call; }
+export function qy53Connect(call:Call) {
+  invoke = call;
+  if(typeof document!=='undefined')connectVoice(audio=>invoke({action:'voice',audio,revision:state.revision,generation:state.generation}));
+}
 export function qy53State(next:State) {
   if (next.revision <= state.revision) return;
   state=next;

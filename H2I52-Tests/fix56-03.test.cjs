@@ -32,3 +32,14 @@ test('local transcription uses loopback and passes only text to translator',asyn
   });
   assert.equal(out.text,'Hello\n你好');
 });
+test('Fix04 voice launcher opens before any playback and allows a file fallback',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+ const source=fs.readFileSync(path.join(__dirname,'../H2I53/ui/voice.ts'),'utf8');
+ const elements=[];
+ const document={createElement:()=>({style:{},append(...items){this.children=items}}),
+   body:{append:item=>elements.push(item)},addEventListener(){},querySelectorAll:()=>[]};
+ vm.runInNewContext(require('node:module').stripTypeScriptTypes(source)+'\nconnectVoice(async()=>({}));',{document});
+ assert.equal(elements[0].textContent,'语音翻译');
+ elements[0].onclick({isTrusted:true});
+ assert.equal(elements[1].children[1].textContent,'选择已保存的语音');
+});

@@ -32,3 +32,9 @@ header{padding:14px 34px}main{padding:20px 28px 12px}form{margin-top:12px}
 
 @media(max-height:660px){header{padding:7px 30px}main{padding:12px 22px 8px}h1{font-size:22px;margin:6px 0}label,form{margin-top:7px}footer{margin:6px 24px}}
 @media(max-width:460px){main{margin:0 12px}#choices:not([hidden]){gap:8px;flex-wrap:wrap}#cloudTools button{font-size:12px;padding:0}}
+
+[hidden]{display:none!important}
+#verifyEmail{display:block;overflow-wrap:anywhere;margin:16px 0;color:#443ba2}
+#verifyStatus{min-height:48px;line-height:1.7}
+#verification button{width:100%;margin-top:10px}
+#verifyAgain,#backLogin{color:#5148ba;background:#f4f2ff}

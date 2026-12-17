@@ -39,7 +39,7 @@ function createJournal(directory, storage) {
   return {read,write};
 }
 
-function createService({directory,storage,platform=process.platform,fetcher=globalThis.fetch,locked,changed}) {
+function createService({directory,storage,platform=process.platform,fetcher=globalThis.fetch,locked,accounts=()=>[],changed}) {
   const cloud=globalThis.qy56Cloud;
   const journal = createJournal(path.join(directory,'records'),storage);
   let keys, profile, engine = cloud?'deepl':'off', generation = 0, setup = 0;
@@ -105,36 +105,63 @@ function createService({directory,storage,platform=process.platform,fetcher=glob
     if (outgoing && policy.initialDecision(text,{sendEngine:engine})!=='translate-before-send') fail('无需翻译');
     if (!outgoing && !/[A-Za-z]/.test(text)) return {skip:true};
     const from=outgoing?'zh':'auto', to=outgoing?'en':'zh';
-    const content=digest('signal',owner,engine,from,to,text);
+    const legacyKey=scope=>digest('signal',scope,engine,from,to,text);
+    const content=legacyKey(owner);
+    // appData is bound to one employee. Only exact cloud WA display text can be reused.
+    const shared=cloud&&engine==='deepl'&&!outgoing&&owner.startsWith('wa/');
+    const key=shared?digest('wa-cloud-v1',engine,from,to,text):content;
     const row=digest('bubble',owner,chat,id,direction,content);
     const history=!outgoing&&owner.startsWith('wa/')?digest('wa-history-v1',owner,chat,id,direction,text):null;
     const saved=history&&journal.read(history);
     const cached=outgoing?null:saved||journal.read(row);
     let result=cached || journal.read(content);
+    if(shared&&!result){
+      const common=journal.read(key);
+      if(common!==null)result=common;
+      if(!result)for(const account of accounts()){
+        if(account.platformId!=='whatsapp'||owner==='wa/'+account.id)continue;
+        const previous=journal.read(legacyKey('wa/'+account.id));
+        if(previous){result=previous;break}
+        if(previous==='')result='';
+      }
+    }
     if (!result) {
-      let task=pending.get(content);
+      let task=pending.get(key);
       if (!task) {
         if (result==='' && retry!==true) return owner.startsWith('wa/')&&!outgoing
           ?{uncertain:true,protected:true}:{uncertain:true};
         if (pending.size>=2) return {busy:true};
-        journal.write(content,'');
+        journal.write(key,'');
         task=(async()=>{
           const value=engine==='deepl'
             ?(cloud?await cloud.translate(text,from,to):await deep.translateDeepL(text,profile,from,to,fetcher))
             :await google.translateGoogle(text,profile,outgoing?'zh-CN':'auto',outgoing?'en':'zh-CN',fetcher);
-          journal.write(content,value);
+          journal.write(key,value);
           return value;
         })();
-        pending.set(content,task);
-        const clear=()=>pending.delete(content);
+        pending.set(key,task);
+        const clear=()=>pending.delete(key);
         void task.then(clear,clear);
       }
-      try { result=await task; } catch { return {uncertain:true}; }
+      try { result=await task; } catch (err) {
+        if(shared){
+          const messages=new Map([
+            ['ALREADY_PAID_CONTENT','云端已有计费记录，本机未找到译文'],
+            ['PLATFORM_PAUSED_OR_LIMIT','共享额度不足或已暂停'],
+            ['UNAUTHORIZED','登录已过期，请重新登录'],
+            ['DUPLICATE_REQUEST','云端拦截了重复请求'],
+            ['USER_DISABLED','云端账号已停用']
+          ]);
+          return {uncertain:true,reason:messages.get(err?.code)||'网关未确认翻译结果'};
+        }
+        return {uncertain:true};
+      }
     }
     if (!live()) fail('翻译已取消');
     if (outgoing && policy.translatedDecision(result,{blockChinese:true,sendPreviewOn:true})!=='preview') {
       return {blocked:true};
     }
+    if(shared&&result&&journal.read(key)!==result)journal.write(key,result);
     if(history&&!saved)journal.write(history,result);
     if (!outgoing && !cached) journal.write(row,result);
     return {text:result};

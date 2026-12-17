@@ -91,3 +91,22 @@ test('C asks initially, cancel is harmless, tray and quit are remembered per emp
  assert.equal(policy({getPath:()=>temp(t)}).read(),'ask');
  assert.throws(()=>p.save('hide'));
 });
+test('Fix04 recovers Fix03 paid WA text from sibling account despite empty reservation',async t=>{
+ const directory=temp(t),journal=require('../H2I53/core/service.cjs').createJournal(path.join(directory,'records'),storage);
+ const key=id=>require('node:crypto').createHash('sha256').update(JSON.stringify(['signal','wa/'+id,'deepl','auto','zh','Hello'])).digest('hex');
+ journal.write(key('first'),'你好');
+ journal.write(key('second'),'');
+ let calls=0;
+ globalThis.qy56Cloud={translate:async()=>{calls++;return '欢迎'}};
+ t.after(()=>delete globalThis.qy56Cloud);
+ const service=()=>createService({directory,storage,locked:()=>false,accounts:()=>['first','second'].map(id=>({id,platformId:'whatsapp'}))});
+ const request={generation:0,id:'abc',chat:'room',direction:'incoming',text:'Hello'};
+ const active=()=>true;
+ assert.equal((await service().translate('wa/second',request,active)).text,'你好');
+ assert.equal((await service().translate('wa/second',{...request,id:'another'},active)).text,'你好');
+ assert.equal(calls,0);
+ const instance=service();
+ const results=await Promise.all(['first','second'].map(id=>instance.translate('wa/'+id,{...request,text:'Welcome'},active)));
+ assert.deepEqual(results.map(r=>r.text),['欢迎','欢迎']);
+ assert.equal(calls,1);
+});

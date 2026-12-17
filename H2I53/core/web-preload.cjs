@@ -79,7 +79,7 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
       const button=document.createElement('button');
       button.type='button';
       button.style.cssText='color:inherit;font-size:12px;text-decoration:underline;cursor:pointer';
-      const reason=entry.result.protected?'计费保护':'请求结果未知';
+      const reason=entry.result.reason||(entry.result.protected?'计费保护 · 本机未找到译文':'请求结果未知');
       button.textContent=reason+' · 重试此条（可能再次计费）';
       button.onclick=e=>{
         e.preventDefault();e.stopPropagation();
