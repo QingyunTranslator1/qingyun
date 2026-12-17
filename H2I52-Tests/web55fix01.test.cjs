@@ -19,7 +19,7 @@ test('WA Fix01 sets both agents before navigation, reports HTTP failures and reu
     setTitle(s){this.title=s;}
     async loadURL(url){
       assert.equal(this.ua,this.sessionUA);
-      assert.match(this.ua,/Chrome\\/140\\.0\\.7339\\.6 Safari/);
+      assert.match(this.ua,/Chrome\/140\.0\.7339\.6 Safari/);
       assert.equal(url,'https://web.whatsapp.com/');
       this.webContents.emit('did-navigate',{},url,statuses.shift());
     }
