@@ -66,7 +66,8 @@ test('WhatsApp history, draft and send safety',async()=>{
   tick();
   await new Promise(setImmediate);
   assert.equal(requests,2);
-  assert.match(retryButton.textContent,/计费保护/);
+  assert.match(retryButton.textContent,/重试/);
+  assert.doesNotMatch(retryButton.textContent,/计费保护/);
   retryButton.onclick({isTrusted:true,preventDefault(){},stopPropagation(){}});
   await new Promise(setImmediate);
   assert.equal(retries,1);

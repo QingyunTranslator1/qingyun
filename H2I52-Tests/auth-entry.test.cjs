@@ -88,9 +88,15 @@ test('cloud signup switches to verification and returns to login without keeping
   }};
   vm.runInNewContext(read('login.js'),{window:{employee},document:{getElementById:el}});
   await new Promise(setImmediate);
+  el('name').value='saved@example.org';
+  el('signup').onclick();
+  assert.equal(el('name').value,'');
+  assert.equal(calls.length,0);
+  assert.equal(el('title').textContent,'注册青云账号');
+  assert.equal(el('choices').hidden,true);
   el('name').value='sample@example.org';
   el('password').value='123456';
-  await el('signup').onclick();
+  await el('form').onsubmit({preventDefault(){}});
   assert.equal(el('form').hidden,true);
   assert.equal(el('verification').hidden,false);
   assert.equal(el('password').value,'');

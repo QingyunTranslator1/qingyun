@@ -158,7 +158,7 @@ test('WA Fix07 protected Hello supports one explicit retry and then reuses the p
   f.error=true;
   assert.equal((await translate()).uncertain,true);
   f.error=false;
-  assert.deepEqual(await translate(),{uncertain:true,protected:true});
+  assert.equal((await translate()).uncertain,true);
   assert.equal(f.calls.length,1);
   f.reply='你好';
   assert.equal((await translate({retry:true})).text,'你好');

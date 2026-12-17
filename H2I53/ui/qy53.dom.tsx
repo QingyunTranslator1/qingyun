@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 type State = {revision:number; generation?:number; active:boolean; engine?:string; rules?:Record<string,boolean>};
-type Answer = {text?:string; busy?:boolean; uncertain?:boolean; blocked?:boolean; ok?:boolean; skip?:boolean};
+type Answer = {error?:boolean; text?:string; busy?:boolean; uncertain?:boolean; blocked?:boolean; ok?:boolean; skip?:boolean};
 type Call = (request:Record<string,unknown>)=>Promise<Answer>;
 let invoke:Call = async()=>({});
 let state:State = {revision:-1,active:false};
@@ -14,7 +14,7 @@ function subscribe(fn:()=>void) {
 }
 export function qy53Connect(call:Call) {
   invoke = call;
-  if(typeof document!=='undefined')connectVoice(audio=>invoke({action:'voice',audio,revision:state.revision,generation:state.generation}));
+
 }
 export function qy53State(next:State) {
   if (next.revision <= state.revision) return;

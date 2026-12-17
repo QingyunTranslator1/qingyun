@@ -16,11 +16,12 @@ function install(root) {
   fs.cpSync(path.join(__dirname,'core'),path.join(root,'qingyun-shell','translate'),{recursive:true});
   fs.copyFileSync(path.join(__dirname,'ui','qy53.dom.tsx'),path.join(root,'ts','qy53.dom.tsx'));
   const voice=fs.readFileSync(path.join(__dirname,'ui','voice.ts'),'utf8');
-  fs.appendFileSync(path.join(root,'ts','qy53.dom.tsx'),'\n'+voice+"\n");
+  const component=fs.readFileSync(path.join(__dirname,'ui','voice-signal.tsx'),'utf8');
+  fs.appendFileSync(path.join(root,'ts','qy53.dom.tsx'),'\n'+voice+'\n'+component);
+  const webVoice=fs.readFileSync(path.join(__dirname,'ui','voice-web.js'),'utf8');
   fs.appendFileSync(path.join(root,'qingyun-shell','translate','web-preload.cjs'),
     "\nif(process.isMainFrame && location.origin==='https://web.whatsapp.com'){\n"+
-    require('node:module').stripTypeScriptTypes(voice)+
-    "\nconnectVoice(async audio=>{const s=await ipcRenderer.invoke('qy55:web',{action:'state'});return ipcRenderer.invoke('qy55:web',{action:'voice',audio,revision:s.revision,generation:s.generation})});}\n");
+    require('node:module').stripTypeScriptTypes(voice)+'\n'+webVoice+'\n}\n');
   patch('app/main.main.ts',[
     ['统一工作台 H2I.52 Fix01','统一工作台 H2I.53'],
     ['function qingyunTrustedShell(',`const qy53 = (require(join(rootDir, 'qingyun-shell','translate','main.cjs')) as {
@@ -50,7 +51,16 @@ void ipcRenderer.invoke('qy53:signal',{action:'state'}).then(qy53State).catch(()
 window.startApp = startApp;`]
   ]);
   patch('ts/components/conversation/Message.dom.tsx',[
-    ["import { MessageBodyReadMore }", "import { Qy53Bubble } from '../../qy53.dom.tsx';\nimport { MessageBodyReadMore }"],
+    ['      return renderAudioAttachment({','      const qyPlayer=renderAudioAttachment({'],
+    [`    }
+    const { fileName, size, contentType } = firstAttachment;`,`      if(renderingContext!=='conversation/TimelineItem'||!this.props.isMessageRequestAccepted||
+          this.props.isBlocked||this.props.isTapToView||expirationLength||expirationTimestamp||
+          this.props.isSignalConversation||this.props.deletedForEveryone)return qyPlayer;
+      return <>{qyPlayer}<QyVoice key={id} id={id} src={firstAttachment.url}
+        prepare={()=>kickOffAttachmentDownload({messageId:id})}/></>;
+    }
+    const { fileName, size, contentType } = firstAttachment;`],
+    ["import { MessageBodyReadMore }", "import { Qy53Bubble, QyVoice } from '../../qy53.dom.tsx';\nimport { MessageBodyReadMore }"],
     ['        {this.#getMetadataPlacement() === MetadataPlacement.InlineWithText && (',`        {messageStatusContents == null && text && text.length<=4000 && /[a-z]/i.test(text) &&
           this.props.renderingContext==='conversation/TimelineItem' &&
           this.props.isMessageRequestAccepted && !this.props.isBlocked && !this.props.isSignalConversation &&

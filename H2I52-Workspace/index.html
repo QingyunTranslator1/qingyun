@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>青云翻译器 · 统一工作台 H2I.56 Fix04</title>
+  <title>青云翻译器 · 统一工作台 H2I.56 Fix05</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="renderer.js"></script>
 </head>
@@ -14,7 +14,7 @@
       <div class="brand">
         <div class="brand-mark">Q</div>
         <div class="brand-copy">
-          <div class="brand-line"><strong>青云翻译器</strong><span class="version">H2I.56 Fix04</span></div>
+          <div class="brand-line"><strong>青云翻译器</strong><span class="version">H2I.56 Fix05</span></div>
           <span class="tagline">多平台聊天 · 实时翻译 · 统一管理</span>
         </div>
       </div>
@@ -130,6 +130,15 @@
           <button type="button" id="resetRules" class="secondary-button">恢复继承</button>
         </fieldset>
         <p>单个账号优先，其次是平台，最后是全部账号。关闭发送翻译或服务后，中文将直接发送。</p>
+        <h3>语音识别 · WhatsApp 和 Signal</h3>
+        <label>识别方式<select id="voiceMode"><option value="local">本机 Whisper</option><option value="online">在线 · OpenAI Whisper</option></select></label>
+        <section id="voiceOnline" hidden>
+          <label>OpenAI API 密钥<input type="password" id="voiceKey" autocomplete="new-password" maxlength="400" placeholder="已配置时可留空"></label>
+          <label><input type="checkbox" id="voiceConsent"> 点语音下的翻译时，将此条音频发送至 OpenAI 识别，费用单独计算。密钥在本机加密保存。</label>
+        </section>
+        <p>识别文字交给当前翻译服务。切回本机并保存会清除在线密钥。</p>
+        <button type="button" class="secondary-button" id="voiceSave">保存语音设置</button>
+        <p id="voiceInfo" role="status"></p>
         <h3>共用翻译服务</h3>
         <label>翻译服务<select id="qy-engine">
           <option value="deepl">DeepL · 个人 API</option>
@@ -139,7 +148,7 @@
         <label id="qy-save"><input type="checkbox" id="qy-remember"> 加密保存 DeepL 密钥</label>
         <label><input type="checkbox" id="qy-consent" required> 我同意将 Signal 和 WhatsApp 可见的收到及已发英文文字和提交翻译的中文草稿发给所选服务，可能计费。译文在本机加密缓存。</label>
         <div id="cloudRules" hidden><button type="button" id="pull">下载云端规则</button> <button type="button" id="push">上传已保存规则</button><p>仅同步全局及平台翻译开关。共享 DeepL 会通过青云网关处理待翻译文字。</p></div>
-        <p>单账号规则保存在本机，云端登录后自动开启共享 DeepL，手动关闭仅本次有效。仅支持普通文字。WhatsApp 网页可能包含限时消息，请按需关闭翻译。</p>
+        <p>单账号规则保存在本机，云端登录后自动开启共享 DeepL，手动关闭仅本次有效。缺失的 WhatsApp 译文会重新翻译，可能再次消耗额度。WhatsApp 网页可能包含限时消息，请按需关闭翻译。</p>
         <div id="qy-info" role="status"></div>
         <div class="dialog-actions">
           <button id="qy-off" class="secondary-button" type="button">关闭并忘记密钥</button>

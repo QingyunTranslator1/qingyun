@@ -372,7 +372,7 @@
 
     document.getElementById('platform-title').textContent = platform.name;
     document.getElementById('platform-status').textContent = state.groupReadOnly
-      ? '分组文件读取异常，已暂停写入并保留原文件' : platform.id==='whatsapp'?'内嵌聊天 · 账号独立存储 · Fix04':platform.statusLabel;
+      ? '分组文件读取异常，已暂停写入并保留原文件' : platform.id==='whatsapp'?'内嵌聊天 · 账号独立存储 · Fix05':platform.statusLabel;
     document.getElementById('platform-mark').textContent = platform.icon || 'Q';
     document.getElementById('platform-mark').className =
       'platform-mark ' + (platform.iconClass || '');
@@ -620,7 +620,24 @@
     finally{closing.disabled=false}
   }
   closing.onchange=()=>loadClose(closing.value);
+  const voiceMode=byId('voiceMode');
+  voiceMode.onchange=()=>{byId('voiceOnline').hidden=voiceMode.value!=='online'};
+  async function voiceSettings(save){
+    byId('voiceSave').disabled=voiceMode.disabled=true;
+    try{
+      const req={action:'voiceSettings'};
+      if(save)Object.assign(req,{mode:voiceMode.value,key:byId('voiceKey').value.trim(),consent:byId('voiceConsent').checked});
+      const result=await api.translation(req);
+      if(!result?.mode)throw Error();
+      voiceMode.value=result.mode;
+      voiceMode.onchange();
+      byId('voiceInfo').textContent=save?'语音设置已保存。':'点击语音消息下方的翻译即可使用。';
+    }catch{byId('voiceInfo').textContent='请检查语音密钥和在线识别授权。'}
+    finally{byId('voiceKey').value='';byId('voiceConsent').checked=false;byId('voiceSave').disabled=voiceMode.disabled=false}
+  }
+  byId('voiceSave').onclick=()=>voiceSettings(true);
   function openTranslation() {
+    void voiceSettings(false);
     void loadClose();
     engine.onchange();
     void rules('rules',null,true);
@@ -647,7 +664,7 @@
   document.querySelector('[data-settings]').onclick=openTranslation;
   byId('qy-cancel').onclick=()=>settings.close();
   settings.oncancel=event=>{ if (byId('qy-enable').disabled) event.preventDefault(); };
-  settings.onclose=()=>{ key.value=''; byId('qy-consent').checked=false; };
+  settings.onclose=()=>{ byId('voiceKey').value='';byId('voiceConsent').checked=false;key.value=''; byId('qy-consent').checked=false; };
   let operation=0;
   async function configure(request) {
     const n=++operation;

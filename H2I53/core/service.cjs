@@ -44,6 +44,9 @@ function createService({directory,storage,platform=process.platform,fetcher=glob
   const journal = createJournal(path.join(directory,'records'),storage);
   let keys, profile, engine = cloud?'deepl':'off', generation = 0, setup = 0;
   const pending = new Map();
+  // A previous empty reservation is not a translation. Allow a fresh WA
+  // request but never issue a paid request on every DOM scan after a failure.
+  const failedWA=new Map();
   const quota = createQuotaService({getDeepL:()=>engine==='deepl'?profile:null,hasGoogle:()=>engine==='google',fetcher});
   function keyStore() {
     return keys ??= createDeepLKeyStore({directory,safeStorage:storage,platform});
@@ -103,7 +106,7 @@ function createService({directory,storage,platform=process.platform,fetcher=glob
         !['incoming','outgoing','draft'].includes(direction) ||
         typeof text!=='string'||!text.trim()||text.length>4000) fail('请求不可用');
     if (outgoing && policy.initialDecision(text,{sendEngine:engine})!=='translate-before-send') fail('无需翻译');
-    if (!outgoing && !/[A-Za-z]/.test(text)) return {skip:true};
+    if (!outgoing && !req.voice && !/[A-Za-z]/.test(text)) return {skip:true};
     const from=outgoing?'zh':'auto', to=outgoing?'en':'zh';
     const legacyKey=scope=>digest('signal',scope,engine,from,to,text);
     const content=legacyKey(owner);
@@ -128,8 +131,11 @@ function createService({directory,storage,platform=process.platform,fetcher=glob
     if (!result) {
       let task=pending.get(key);
       if (!task) {
-        if (result==='' && retry!==true) return owner.startsWith('wa/')&&!outgoing
-          ?{uncertain:true,protected:true}:{uncertain:true};
+        if(result===''&&retry!==true){
+          if(!history)return {uncertain:true};
+          const previous=failedWA.get(key);
+          if(previous)return previous;
+        }
         if (pending.size>=2) return {busy:true};
         journal.write(key,'');
         task=(async()=>{
@@ -144,15 +150,17 @@ function createService({directory,storage,platform=process.platform,fetcher=glob
         void task.then(clear,clear);
       }
       try { result=await task; } catch (err) {
-        if(shared){
+        if(history){
           const messages=new Map([
-            ['ALREADY_PAID_CONTENT','云端已有计费记录，本机未找到译文'],
+            ['ALREADY_PAID_CONTENT','共享网关拒绝重复翻译，请联系网关管理员'],
             ['PLATFORM_PAUSED_OR_LIMIT','共享额度不足或已暂停'],
             ['UNAUTHORIZED','登录已过期，请重新登录'],
             ['DUPLICATE_REQUEST','云端拦截了重复请求'],
             ['USER_DISABLED','云端账号已停用']
           ]);
-          return {uncertain:true,reason:messages.get(err?.code)||'网关未确认翻译结果'};
+          const failed={uncertain:true,reason:messages.get(err?.code)||'翻译服务未返回结果'};
+          failedWA.set(key,failed);
+          return failed;
         }
         return {uncertain:true};
       }
@@ -161,6 +169,7 @@ function createService({directory,storage,platform=process.platform,fetcher=glob
     if (outgoing && policy.translatedDecision(result,{blockChinese:true,sendPreviewOn:true})!=='preview') {
       return {blocked:true};
     }
+    if(history)failedWA.delete(key);
     if(shared&&result&&journal.read(key)!==result)journal.write(key,result);
     if(history&&!saved)journal.write(history,result);
     if (!outgoing && !cached) journal.write(row,result);
