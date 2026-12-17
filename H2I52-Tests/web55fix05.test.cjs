@@ -90,3 +90,46 @@ test('WhatsApp history, draft and send safety',async()=>{
   assert.deepEqual(sent,['Hi','Hi']);
   assert.equal(box.innerText,'你好');
 });
+
+test('Fix08 five English bubbles without direction metadata respect display permissions',async()=>{
+  const events={},requests=[],rendered=[],badges=[];
+  let marks=false;
+  const rows=Array.from({length:5},(_,index)=>{
+    const body={innerText:'Hello '+index,isConnected:true,getClientRects:()=>[{}],
+      getBoundingClientRect:()=>({top:10,bottom:40}),
+      after:el=>{el.isConnected=true;rendered.push(el.textContent);}};
+    return {matches:()=>false,closest:()=>null,querySelector:q=>{
+      if(q.includes('msg-check'))return marks&&index===0?{}:null;
+      return q.includes('selectable-text')?body:null;
+    }};
+  });
+  const document={addEventListener(){},body:{append:el=>badges.push(el)},
+    querySelectorAll:q=>q.includes('data-pre-plain-text')?rows:[],
+    querySelector:q=>q.includes('contenteditable')?{}:null,
+    createElement:()=>({dataset:{},style:{},remove(){}})};
+  const ipcRenderer={on:(key,fn)=>events[key]=fn,invoke:async(_,req)=>{
+    if(req.action==='state')return {};
+    requests.push(req);
+    return {text:'你好'};
+  }};
+  vm.runInNewContext(source,{document,process:{isMainFrame:true},location:{origin:'https://web.whatsapp.com'},
+    require:()=>({ipcRenderer}),window:{addEventListener(){}},innerHeight:600,setInterval(){}});
+  async function rules(revision,incoming,outgoing){
+    events['qy55:state']({}, {active:true,shown:true,engine:'deepl',revision,generation:1,rules:{incoming,outgoing}});
+    await new Promise(setImmediate);
+  }
+  await rules(1,true,true);
+  assert.equal(requests.length,5);
+  assert.equal(rendered.length,5);
+  assert.match(badges.at(-1).textContent,/英文 5 · 已译 5/);
+  await rules(2,false,true);
+  await rules(3,true,false);
+  await rules(4,false,false);
+  assert.equal(requests.length,5);
+  marks=true;
+  await rules(5,false,true);
+  assert.equal(requests.length,6);
+  assert.equal(requests.at(-1).direction,'outgoing');
+  await rules(6,true,false);
+  assert.equal(requests.length,6);
+});

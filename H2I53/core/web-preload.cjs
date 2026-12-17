@@ -40,6 +40,18 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
     setTimeout(()=>bar.remove(),4500);
   }
   const messageId=row=>(row.closest('[data-id]')||row.querySelector('[data-id]'))?.dataset?.id||'visible-message';
+  function bubbleDirection(row,id,rules){
+    if(id.startsWith('true_'))return 'outgoing';
+    if(id.startsWith('false_'))return 'incoming';
+    if(row.matches('.message-in'))return 'incoming';
+    if(row.matches('.message-out'))return 'outgoing';
+    // Newer layouts put the check marks next to the text, outside its wrapper.
+    const bubble=row.closest('[data-testid="msg-container"],[role="row"],[data-id]')||row;
+    if(bubble.querySelector('[data-icon="msg-check"],[data-icon="msg-dblcheck"],[data-icon="msg-dblcheck-ack"],[data-testid="msg-dblcheck"]'))return 'outgoing';
+    // Both display policies use the same translation target. Never infer
+    // permission for an ambiguous bubble when just one direction is enabled.
+    return rules.incoming===true&&rules.outgoing===true?'incoming':null;
+  }
   const rowsSelector='#main :is(.message-in,.message-out,[data-id^="true_"],[data-id^="false_"])';
   function messageBody(row){
     const wrap=row.querySelector('[data-pre-plain-text]');
@@ -97,8 +109,7 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
         if(!body||visited.has(body))continue;
         visited.add(body);
         const id=messageId(row);
-        const direction=id.startsWith('true_')?'outgoing':id.startsWith('false_')?'incoming':
-          row.matches('.message-in')?'incoming':row.matches('.message-out')?'outgoing':null;
+        const direction=bubbleDirection(row,id,s.rules);
         const text=readText(body);
         let entry=seen.get(body);
         if(entry&&(entry.s!==s||entry.text!==text||entry.id!==id||entry.chat!==chat())){
@@ -108,7 +119,11 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
         const rect=body.getClientRects().length?body.getBoundingClientRect():row.getBoundingClientRect();
         if(rect.bottom<=0||rect.top>=innerHeight)continue;
         english++;
-        if(!direction){problem='方向未识别';continue;}
+        if(!direction){
+          if(!s.rules.incoming&&!s.rules.outgoing)disabled++;
+          else problem='单向设置 · 方向不明已跳过';
+          continue;
+        }
         if(!s.rules[direction]){disabled++;continue;}
         if(!entry||entry.retry){
           const name=chat();
