@@ -1,0 +1,5 @@
+QingyunTranslator H2I.56 Fix02 source import
+Imported from QingyunTranslator-H2I.56-Fix02-Source(2).zip
+Offline tests: 179 passed, 0 failed.
+Dedicated branch: h2i56-fix02
+The Windows workflow is configured to trigger only on h2i56-fix02.
