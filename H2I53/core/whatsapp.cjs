@@ -4,12 +4,12 @@ const origin='https://web.whatsapp.com';
 function allowed(url) {
   try { return new URL(url).origin===origin; } catch { return false; }
 }
-// Match the embedded Windows Chromium engine without host product tokens.
+// Keep the exact Chromium build while removing Electron's product token.
 function browserAgent(version) {
-  const major=/^(\d+)\./.exec(version)?.[1];
-  if(!major) throw Error('Chromium version unavailable');
+  const build=/^(\d+\.\d+\.\d+\.\d+)/.exec(version)?.[1];
+  if(!build) throw Error('Chromium version unavailable');
   return 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '+
-    '(KHTML, like Gecko) Chrome/'+major+'.0.0.0 Safari/537.36';
+    '(KHTML, like Gecko) Chrome/'+build+' Safari/537.36';
 }
 function create({locked,accounts,electron}) {
   const failures=new WeakMap();
@@ -44,12 +44,17 @@ function create({locked,accounts,electron}) {
       if(!allowed(url)||win.isDestroyed())return;
       if(status>=400)failures.set(win,status);
       else failures.delete(win);
-      win.setTitle('WhatsApp · '+account.label+' · Fix01'+(status>=400?' · HTTP '+status:''));
+      win.setTitle('WhatsApp · '+account.label+' · Fix02'+(status>=400?' · HTTP '+status:''));
     });
     wc.setWindowOpenHandler(()=>({action:'deny'}));
     for(const name of ['will-navigate','will-redirect']) wc.on(name,(e,url)=>{if(!allowed(url))e.preventDefault();});
-    wc.session.setPermissionRequestHandler((_wc,_permission,cb)=>cb(false));
-    wc.session.setPermissionCheckHandler(()=>false);
+    // WhatsApp Web requests persistent storage for its local message database.
+    // Grant only this storage-retention permission to the exact first-party origin.
+    // All unrelated browser permissions remain denied.
+    wc.session.setPermissionCheckHandler((_contents,permission,requestingOrigin)=>
+      permission==='persistent-storage'&&allowed(requestingOrigin));
+    wc.session.setPermissionRequestHandler((_contents,permission,callback,details)=>
+      callback(permission==='persistent-storage'&&allowed(details?.requestingUrl)));
     return load(win);
   }
   async function load(win) {
@@ -61,7 +66,7 @@ function create({locked,accounts,electron}) {
     } catch {
       if(!win.isDestroyed()){
         failures.set(win,0);
-        win.setTitle('WhatsApp · Fix01 · 加载失败，请回工作台重新打开');
+        win.setTitle('WhatsApp · Fix02 · 加载失败，请回工作台重新打开');
       }
       return {ok:false};
     }
@@ -72,4 +77,4 @@ function create({locked,accounts,electron}) {
   }
   return {open,identify,notify,focused:id=>windows.get(id)?.isFocused()};
 }
-module.exports={create,allowed};
+module.exports={create,allowed,browserAgent};
