@@ -1,0 +1,7 @@
+{
+  "name": "qingyun-translator-h2i55",
+  "version": "0.0.0-h2i.55",
+  "private": true,
+  "description": "青云翻译器 H2I.55 双平台统一翻译测试版",
+  "scripts": {"test": "node H2I52-Build/offline-tests.cjs"}
+}

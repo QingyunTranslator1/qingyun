@@ -1,0 +1,493 @@
+name: Qingyun H2I.55 | Windows x64
+on:
+  push:
+    branches: [h2i55]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-original-signal-host:
+    runs-on: windows-2025
+    timeout-minutes: 75
+    env:
+      CI: 'true'
+      SIGNAL_ENV: production
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      SIGNAL_AUTO_UPDATE_DISABLED: '1'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Checkout Qingyun experiment source
+        uses: actions/checkout@v4
+        with:
+          path: qingyun-lab
+          persist-credentials: false
+
+      - name: Checkout pinned official Signal Desktop source
+        uses: actions/checkout@v4
+        with:
+          repository: signalapp/Signal-Desktop
+          ref: 9ba3cfacff19d30252eb1e6006315ab8040180f2
+          path: signal-upstream
+          persist-credentials: false
+          fetch-depth: 1
+          filter: blob:none
+
+      - name: Set up official Node and pnpm toolchain
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.23.0
+
+      # H2I.44's same pinned Signal revision already built successfully with pnpm 11.24.0.
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.24.0
+          run_install: false
+
+      - name: Verify pinned source, prior H2I.47 seam tests, and patcher syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C signal-upstream rev-parse HEAD)" = '9ba3cfacff19d30252eb1e6006315ab8040180f2'
+          node --check qingyun-lab/H2I52-Patches/h2i48-patch.cjs
+          node --check qingyun-lab/H2I52-Patches/h2i48-audit.cjs
+          node --check qingyun-lab/H2I52-Base48/h2i48-pilot-builder.cjs
+          node --check qingyun-lab/H2I52-Base48/window-taskbar-policy.cjs
+          node --test qingyun-lab/H2I52-Base48/window-taskbar-policy.test.cjs
+          node --test qingyun-lab/H2I52-Base47/signal-window-facade.test.cjs
+          node --test qingyun-lab/H2I52-Base45/workspace.test.cjs
+          node --check qingyun-lab/H2I52-Patches/h2i49-patch.cjs
+          node --check qingyun-lab/H2I52-Patches/h2i49-patch-core.cjs
+          node --check qingyun-lab/H2I52-Patches/h2i49-patch-main.cjs
+          node --check qingyun-lab/H2I52-Patches/h2i49-asset-session-patch.cjs
+          node --check qingyun-lab/H2I52-Base49/asset-session-upstream-patch.cjs
+          node --test qingyun-lab/H2I52-Base49/asset-session-upstream-patch.test.cjs
+          node --check qingyun-lab/H2I52-Patches/h2i49-audit.cjs
+          node --check qingyun-lab/H2I52-Base49/account-profile-registry.cjs
+          node --check qingyun-lab/H2I52-Base49/account-runtime-registry.cjs
+          node --check qingyun-lab/H2I52-Base49/account-sql-router.cjs
+          node --check qingyun-lab/H2I52-Base49/h2i49-pilot-builder.cjs
+          node --test qingyun-lab/H2I52-Base49/account-profile-registry.test.cjs
+          node --test qingyun-lab/H2I52-Base49/account-runtime-registry.test.cjs
+          node --test qingyun-lab/H2I52-Base49/account-sql-router.test.cjs
+          node --check qingyun-lab/H2I52-Patches/h2i50-shell-patch.cjs
+          node --check qingyun-lab/H2I52-Patches/h2i50-audit.cjs
+          node --check qingyun-lab/H2I52-Base50/h2i50-pilot-builder.cjs
+          node --test qingyun-lab/H2I52-Base50/workspace.test.cjs
+          node --test qingyun-lab/H2I52-Base50/renderer-contract.test.cjs
+          node qingyun-lab/H2I52-Patches/h2i46-host-audit.cjs "$(pwd)/signal-upstream"
+          test -s signal-upstream/LICENSE
+
+      - name: Apply Qingyun host and original Signal child-view integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          node qingyun-lab/H2I52-Patches/h2i48-patch.cjs "$(pwd)/signal-upstream" "$(pwd)/qingyun-lab"
+          cp qingyun-lab/H2I52-Base44/h2i44-pilot-builder.cjs signal-upstream/h2i44-pilot-builder.cjs
+          cp qingyun-lab/H2I52-Base48/h2i48-pilot-builder.cjs signal-upstream/h2i48-pilot-builder.cjs
+          node qingyun-lab/H2I52-Patches/h2i48-audit.cjs "$(pwd)/signal-upstream"
+          git -C signal-upstream diff --check
+          git -C signal-upstream diff --name-only > "$RUNNER_TEMP/h2i48-diff.txt"
+          for file in \
+            'app/main.main.ts' \
+            'app/startup_config.main.ts' \
+            'app/user_config.main.ts' \
+            'app/spell_check.main.ts' \
+            'app/SystemTrayService.main.ts' \
+            'ts/main/settingsChannel.main.ts' \
+            'ts/updater/index.main.ts'; do
+            grep -Fx "$file" "$RUNNER_TEMP/h2i48-diff.txt"
+          done
+          test "$(wc -l < "$RUNNER_TEMP/h2i48-diff.txt")" -eq 7
+          test -s signal-upstream/qingyun-shell/index.html
+          test -s signal-upstream/qingyun-shell/preload.cjs
+          test -s signal-upstream/qingyun-shell/qingyun-app.ico
+          test -s signal-upstream/qingyun-shell/qingyun-tray.png
+          test -s signal-upstream/qingyun-shell/window-taskbar-policy.cjs
+          echo 'H2I48_ONLY_SEVEN_NARROW_UPSTREAM_SOURCE_FILES_MODIFIED=true'
+          echo 'H2I48_WINDOWS_TASKBAR_AUMID_AND_ICON_BRANDED_AS_QINGYUN=true'
+
+      - name: Apply H2I.49 per-account SQL, session, attachment, and font-asset isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          node qingyun-lab/H2I52-Patches/h2i49-patch.cjs "$(pwd)/signal-upstream" "$(pwd)/qingyun-lab"
+          mkdir -p signal-upstream/h2i49
+          cp qingyun-lab/H2I52-Base49/account-profile-registry.cjs signal-upstream/h2i49/account-profile-registry.cjs
+          cp qingyun-lab/H2I52-Base49/account-runtime-registry.cjs signal-upstream/h2i49/account-runtime-registry.cjs
+          cp qingyun-lab/H2I52-Base49/account-sql-router.cjs signal-upstream/h2i49/account-sql-router.cjs
+          cp qingyun-lab/H2I52-Base49/h2i49-pilot-builder.cjs signal-upstream/h2i49-pilot-builder.cjs
+          node qingyun-lab/H2I52-Patches/h2i49-audit.cjs "$(pwd)/signal-upstream"
+          git -C signal-upstream diff --check
+          git -C signal-upstream diff --name-only > "$RUNNER_TEMP/h2i49-diff.txt"
+          for file in \
+            'app/main.main.ts' \
+            'app/sql_channel.main.ts' \
+            'app/attachment_channel.main.ts' \
+            'app/AssetService.main.ts' \
+            'ts/sql/main.main.ts' \
+            'ts/main/settingsChannel.main.ts'; do
+            grep -Fx "$file" "$RUNNER_TEMP/h2i49-diff.txt"
+          done
+          test "$(wc -l < "$RUNNER_TEMP/h2i49-diff.txt")" -eq 11
+          test -s signal-upstream/h2i49/account-profile-registry.cjs
+          test -s signal-upstream/h2i49/account-runtime-registry.cjs
+          test -s signal-upstream/h2i49/account-sql-router.cjs
+          echo 'H2I49_ACCOUNT_SQL_SESSIONS_ATTACHMENTS_AND_IPC_ISOLATED=true'
+          echo 'H2I49_SIGNAL_SYMBOL_ASSET_PROTOCOL_REGISTERED_PER_ACCOUNT_SESSION=true'
+          echo 'H2I49_PER_ACCOUNT_RUNTIME_LIMITED_BY_HARDWARE_NOT_A_FIXED_ACCOUNT_CAP=true'
+
+      - name: Apply H2I.50 compact shared WhatsApp and Signal control shell
+        shell: bash
+        run: |
+          set -euo pipefail
+          node qingyun-lab/H2I52-Patches/h2i50-shell-patch.cjs "$(pwd)/signal-upstream" "$(pwd)/qingyun-lab"
+          cp qingyun-lab/H2I52-Base50/h2i50-pilot-builder.cjs signal-upstream/h2i50-pilot-builder.cjs
+          node qingyun-lab/H2I52-Patches/h2i50-audit.cjs "$(pwd)/signal-upstream"
+          git -C signal-upstream diff --check
+          echo 'H2I50_SHARED_WHATSAPP_SIGNAL_CONTROL_SHELL_PASSED=true'
+          echo 'H2I50_WHATSAPP_V089_STABLE_SOURCE_UNCHANGED=true'
+          echo 'H2I50_SIGNAL_PROFILE_NAME_PHONE_AND_AVATAR_SYNC_ENABLED=true'
+
+      - name: Verify H2I.55 offline regressions and install workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          node qingyun-lab/H2I52-Build/offline-tests.cjs
+          node qingyun-lab/H2I52-Build/apply.cjs "$(pwd)/signal-upstream"
+          node qingyun-lab/H2I53/install.cjs "$(pwd)/signal-upstream"
+          test -s signal-upstream/qingyun-shell/translate/main.cjs
+          test -s signal-upstream/ts/qy53.dom.tsx
+          git -C signal-upstream diff --check
+
+      - name: Cache Node.js headers and Windows import library
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/node-gyp-headers-24.23.0
+          key: node-gyp-headers-Windows-x64-24.23.0-v1
+
+      - name: Prepare verified local Node.js headers for native dependencies
+        shell: pwsh
+        timeout-minutes: 8
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '24.23.0'
+          $root = Join-Path $env:RUNNER_TEMP 'node-gyp-headers-24.23.0'
+          $header = Join-Path $root 'include/node/node.h'
+          $nodeLib = Join-Path $root 'win-x64/node.lib'
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+
+          if (-not (Test-Path -LiteralPath $header -PathType Leaf)) {
+            $archive = Join-Path $env:RUNNER_TEMP "node-v$version-headers.tar.gz"
+            $url = "https://nodejs.org/dist/v$version/node-v$version-headers.tar.gz"
+            $downloaded = $false
+            for ($attempt = 1; $attempt -le 5; $attempt++) {
+              Write-Host "Downloading official Node.js headers, attempt $attempt of 5"
+              & curl.exe --fail --location --retry 3 --retry-all-errors --retry-delay 4 --connect-timeout 20 --max-time 180 --output $archive $url
+              if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $archive -PathType Leaf) -and (Get-Item -LiteralPath $archive).Length -gt 1000000) {
+                $downloaded = $true
+                break
+              }
+              Start-Sleep -Seconds (5 * $attempt)
+            }
+            if (-not $downloaded) { throw 'H2I48_OFFICIAL_NODE_HEADERS_DOWNLOAD_FAILED' }
+            & tar.exe -xzf $archive -C $root --strip-components=1
+            if ($LASTEXITCODE -ne 0) { throw 'H2I48_NODE_HEADERS_EXTRACTION_FAILED' }
+          }
+
+          if (-not (Test-Path -LiteralPath $nodeLib -PathType Leaf)) {
+            $libDir = Split-Path -Parent $nodeLib
+            New-Item -ItemType Directory -Path $libDir -Force | Out-Null
+            $libUrl = "https://nodejs.org/dist/v$version/win-x64/node.lib"
+            $downloadedLib = $false
+            for ($attempt = 1; $attempt -le 5; $attempt++) {
+              Write-Host "Downloading official Windows x64 node.lib, attempt $attempt of 5"
+              & curl.exe --fail --location --retry 3 --retry-all-errors --retry-delay 4 --connect-timeout 20 --max-time 120 --output $nodeLib $libUrl
+              if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $nodeLib -PathType Leaf) -and (Get-Item -LiteralPath $nodeLib).Length -gt 100000) {
+                $downloadedLib = $true
+                break
+              }
+              Start-Sleep -Seconds (5 * $attempt)
+            }
+            if (-not $downloadedLib) { throw 'H2I48_OFFICIAL_NODE_LIB_DOWNLOAD_FAILED' }
+          }
+
+          if (-not (Test-Path -LiteralPath $header -PathType Leaf)) { throw 'H2I48_NODE_HEADER_NODE_H_MISSING_AFTER_EXTRACT' }
+          if (-not (Test-Path -LiteralPath (Join-Path $root 'include/node/common.gypi') -PathType Leaf)) { throw 'H2I48_NODE_COMMON_GYPI_MISSING' }
+          if (-not (Test-Path -LiteralPath $nodeLib -PathType Leaf)) { throw 'H2I48_NODE_LIB_MISSING_AFTER_DOWNLOAD' }
+          # node-gyp's Windows generator links against <node_root_dir>/Release/node.lib.
+          # Keep the downloaded architecture-specific copy and place it at the exact linker path.
+          foreach ($configuration in @('Release', 'Debug')) {
+            $configurationDir = Join-Path $root $configuration
+            New-Item -ItemType Directory -Path $configurationDir -Force | Out-Null
+            Copy-Item -LiteralPath $nodeLib -Destination (Join-Path $configurationDir 'node.lib') -Force
+          }
+          $releaseNodeLib = Join-Path $root 'Release/node.lib'
+          if (-not (Test-Path -LiteralPath $releaseNodeLib -PathType Leaf)) {
+            throw 'H2I48_NODE_LIB_RELEASE_PATH_MISSING'
+          }
+          Write-Host ('H2I48_NODE_GYP_LINKER_LIBRARY_READY=' + $releaseNodeLib)
+          "npm_config_nodedir=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host ('H2I48_NODE_HEADERS_READY=' + $header)
+          Write-Host ('H2I48_NODE_IMPORT_LIBRARY_READY=' + $nodeLib)
+          Write-Host 'H2I48_NODE_GYP_LOCAL_HEADERS_AND_LIB_CONFIGURED=true'
+
+      - name: Install original Signal locked dependencies and Electron
+        working-directory: signal-upstream
+        shell: bash
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm exec install-electron
+
+      - name: Generate, typecheck, and build the H2I.55 unified control-center renderer
+        working-directory: signal-upstream
+        shell: bash
+        timeout-minutes: 18
+        run: |
+          set -euo pipefail
+          pnpm run generate
+          if [ ! -d node_modules/fs-xattr ]; then
+            cat > ts/h2i48-windows-fs-xattr-type-only.d.ts <<'EOF'
+          declare module 'fs-xattr' {
+            export function setAttribute(path: string, name: string, value: string): Promise<void>;
+          }
+          EOF
+          fi
+          pnpm run check:types:app
+          pnpm run build:rolldown:prod
+          test -s bundles/main.js
+          test -s background.html
+          test -s qingyun-shell/index.html
+          test -s h2i49/account-profile-registry.cjs
+          test -s h2i49/account-runtime-registry.cjs
+          test -s h2i49/account-sql-router.cjs
+          test -s qingyun-shell/renderer.js
+          test -s qingyun-shell/workspace.cjs
+          test -s h2i52-pilot-builder.cjs
+          echo 'H2I52_PINNED_SIGNAL_AND_UNIFIED_CONTROL_CENTER_COMPILED=true'
+
+      - name: Package unsigned unpacked Windows x64 H2I.55 unified control-center pilot
+        working-directory: signal-upstream
+        shell: pwsh
+        timeout-minutes: 18
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:NODE_OPTIONS = '--import=tsx'
+          $env:SIGNAL_ENV = 'production'
+          $env:CSC_IDENTITY_AUTO_DISCOVERY = 'false'
+          pnpm exec electron-builder --config ./h2i52-pilot-builder.cjs --win --x64 --dir --publish never
+          if ($LASTEXITCODE -ne 0) { throw 'H2I52_UNSIGNED_UNIFIED_UI_PILOT_PACKAGING_FAILED' }
+          $dir = Join-Path (Get-Location) 'qingyun-h2i55-unified-ui-output/win-unpacked'
+          $exe = Join-Path $dir 'QingyunTranslator-H2I55-UnifiedUI.exe'
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'H2I52_EXPECTED_UNIFIED_UI_EXE_NOT_FOUND' }
+          if (-not (Test-Path -LiteralPath (Join-Path $dir 'resources/app.asar') -PathType Leaf)) {
+            throw 'H2I49_ORIGINAL_SIGNAL_RESOURCES_NOT_PACKAGED'
+          }
+          if ((Get-Item -LiteralPath $exe).Length -lt 1000000) { throw 'H2I52_TRUNCATED_UNIFIED_UI_BINARY' }
+          $resources = Join-Path $dir 'resources'
+          $unpackedIcon = Join-Path $resources 'app.asar.unpacked/qingyun-shell/qingyun-app.ico'
+          $unpackedTray = Join-Path $resources 'app.asar.unpacked/qingyun-shell/qingyun-tray.png'
+          if (-not (Test-Path -LiteralPath $unpackedIcon -PathType Leaf)) { throw 'H2I49_QINGYUN_UNPACKED_WINDOW_ICON_MISSING' }
+          if (-not (Test-Path -LiteralPath $unpackedTray -PathType Leaf)) { throw 'H2I49_QINGYUN_UNPACKED_TRAY_ICON_MISSING' }
+          Write-Host 'H2I49_QINGYUN_NATIVE_ICON_AND_TRAY_ASSETS_UNPACKED=true'
+          $builderConfig = (Get-Content -LiteralPath (Join-Path (Get-Location) 'h2i52-pilot-builder.cjs') -Raw) + (Get-Content -LiteralPath (Join-Path (Get-Location) 'h2i49-pilot-builder.cjs') -Raw) + (Get-Content -LiteralPath (Join-Path (Get-Location) 'h2i48-pilot-builder.cjs') -Raw) + (Get-Content -LiteralPath (Join-Path (Get-Location) 'h2i44-pilot-builder.cjs') -Raw)
+          if ($builderConfig -notmatch 'signAndEditExecutable:\s*true' -or $builderConfig -notmatch 'signExecutable:\s*false' -or $builderConfig -notmatch 'forceCodeSigning') {
+            throw 'H2I52_UNSIGNED_RESOURCE_EDIT_CONFIGURATION_MISSING'
+          }
+          $metadata = (Get-Item -LiteralPath $exe).VersionInfo
+          if ($metadata.ProductName -notmatch '青云翻译器') { throw 'H2I52_EXE_PRODUCTNAME_NOT_QINGYUN' }
+          if ($metadata.FileDescription -match 'Signal' -or $metadata.ProductName -match 'Signal') { throw 'H2I52_EXE_STILL_HAS_SIGNAL_BRANDING' }
+          Write-Host ('H2I49_EXE_PRODUCTNAME=' + $metadata.ProductName)
+          Write-Host 'H2I49_QINGYUN_WINDOWS_EXECUTABLE_RESOURCES_EMBEDDED=true'
+          Write-Host 'H2I52_UNSIGNED_WINDOWS_UNIFIED_UI_PILOT_PACKAGED=true'
+
+      - name: Smoke H2I.55 host and four isolated original Signal accounts with network blocked
+        working-directory: signal-upstream
+        shell: pwsh
+        timeout-minutes: 12
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Join-Path (Get-Location) 'qingyun-h2i55-unified-ui-output/win-unpacked/QingyunTranslator-H2I55-UnifiedUI.exe'
+          $profile = Join-Path $env:APPDATA 'QingyunSignalPilot/pilot-primary'
+          if (Test-Path -LiteralPath $profile) { throw 'H2I49_DISPOSABLE_PROFILE_NOT_EMPTY_BEFORE_SMOKE' }
+          Remove-Item Env:NODE_OPTIONS -ErrorAction SilentlyContinue
+          $env:QINGYUN_H2I49_SMOKE = '1'
+          $stdout = Join-Path $env:RUNNER_TEMP 'h2i49-host-stdout.log'
+          $stderr = Join-Path $env:RUNNER_TEMP 'h2i49-host-stderr.log'
+          $report = Join-Path $env:RUNNER_TEMP 'h2i49-account-isolation-smoke.json'
+          $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          try {
+            $deadline = (Get-Date).AddMinutes(5)
+            while (-not $p.HasExited -and (Get-Date) -lt $deadline) {
+              Start-Sleep -Seconds 2
+              $p.Refresh()
+            }
+            if (-not $p.HasExited) {
+              Write-Host 'H2I49_HOST_CHILD_SMOKE_TIMEOUT'
+              & taskkill.exe /PID $p.Id /T /F | Out-Null
+              Start-Sleep -Milliseconds 500
+            }
+            if (Test-Path -LiteralPath $report -PathType Leaf) {
+              Write-Host 'H2I49_SMOKE_REPORT_BEGIN'
+              Get-Content -LiteralPath $report -Raw
+              Write-Host 'H2I49_SMOKE_REPORT_END'
+            } else {
+              Write-Host 'H2I49_SMOKE_REPORT_MISSING'
+            }
+            foreach ($log in @($stdout, $stderr)) {
+              if (Test-Path -LiteralPath $log -PathType Leaf) {
+                Write-Host ('H2I49_PROCESS_LOG ' + (Split-Path $log -Leaf))
+                if ((Get-Item -LiteralPath $log).Length -gt 0) { Get-Content -LiteralPath $log -Tail 200 } else { Write-Host 'H2I49_PROCESS_LOG_EMPTY' }
+              }
+            }
+            $p.Refresh()
+            if (-not $p.HasExited) { throw 'H2I49_HOST_CHILD_SMOKE_TIMEOUT' }
+            if ($p.ExitCode -ne 0) { throw ('H2I49_HOST_CHILD_SMOKE_PROCESS_FAILED_EXIT_' + $p.ExitCode) }
+            if (-not (Test-Path -LiteralPath $report -PathType Leaf)) { throw 'H2I49_SMOKE_REPORT_MISSING' }
+            $r = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+            $required = @(
+              'fourAccountsIsolated',
+              'firstUseRosterEmpty',
+              'qingyunApplicationDisplayName',
+              'windowLevelTaskbarAppIdSet',
+              'qingyunSystemTrayVisible',
+              'qingyunWindowIconPhysicalPathExists',
+              'qingyunTrayIconAssetExists',
+              'shellRemainsHostRenderer',
+              'twoProfilesHaveDistinctDirectories',
+              'twoProfilesHaveDistinctPartitions',
+              'firstAccountReusesLegacyProfile',
+              'secondAccountGetsIndependentProfile',
+              'twoAccountsRunConcurrently',
+              'distinctWebContents',
+              'distinctSessions',
+              'signalSymbolFontLoadsInBothSessions',
+              'sqlSenderRoutingIsIsolated',
+              'sqlDatabasesAreIsolated',
+              'accountSwitchReusesIndependentViews',
+              'auxiliaryWindowUsesAccountSession',
+              'auxiliaryWindowOwnedByQingyunHost',
+              'auxiliaryWindowSqlRouteBound',
+              'stoppingOneAccountLeavesOtherRunning',
+              'stoppingOtherAccountKeepsAuxiliaryWindow',
+              'remainingAccountDatabaseStillWorks',
+              'accountStopClosesAuxiliaryWindow',
+              'allAccountRuntimesStopCleanly',
+              'exactlyOneVisibleTopLevelWindow',
+              'noPhoneQrOrAccountNetworkUsed'
+            )
+            foreach ($name in $required) {
+              if ($r.$name -ne $true) { throw ('H2I49_SMOKE_GATE_FAILED_' + $name) }
+            }
+            if ($r.passed -ne $true) { throw 'H2I49_SMOKE_REPORT_NOT_PASSED' }
+            Write-Host 'H2I49_TWO_SIGNAL_ACCOUNT_ISOLATION_SMOKE_PASSED=true'
+            Write-Host 'H2I49_SINGLE_QINGYUN_TASKBAR_ENTRY_POLICY_PASSED=true'
+            Write-Host 'H2I49_QINGYUN_SYSTEM_TRAY_AND_TASKBAR_ICON_PASSED=true'
+            Write-Host 'H2I49_NO_PHONE_QR_MESSAGES_BACKUP_OR_PROFILE_UPLOAD=true'
+          } finally {
+            $p.Refresh()
+            if (-not $p.HasExited) { & taskkill.exe /PID $p.Id /T /F | Out-Null }
+          }
+
+      - name: Create portable Windows H2I.55 unified UI test ZIP and SHA-256
+        if: success()
+        working-directory: signal-upstream
+        shell: pwsh
+        timeout-minutes: 12
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $buildDir = Join-Path (Get-Location) 'qingyun-h2i55-unified-ui-output/win-unpacked'
+          $exeName = 'QingyunTranslator-H2I55-UnifiedUI.exe'
+          $exe = Join-Path $buildDir $exeName
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'H2I52_TEST_PACKAGE_EXE_MISSING' }
+          $stageParent = Join-Path $env:RUNNER_TEMP 'h2i52-test-package-stage'
+          $stageRoot = Join-Path $stageParent 'QingyunTranslator-H2I55-Windows-x64-UnifiedUI-TEST'
+          if (Test-Path -LiteralPath $stageParent) { Remove-Item -LiteralPath $stageParent -Recurse -Force }
+          New-Item -ItemType Directory -Path $stageRoot -Force | Out-Null
+          Copy-Item -Path (Join-Path $buildDir '*') -Destination $stageRoot -Recurse -Force
+          $stagedExe = Join-Path $stageRoot $exeName
+          if (-not (Test-Path -LiteralPath (Join-Path $stageRoot 'resources/app.asar') -PathType Leaf)) { throw 'H2I52_TEST_PACKAGE_RESOURCES_MISSING' }
+          $exeHash = (Get-FileHash -LiteralPath $stagedExe -Algorithm SHA256).Hash
+          $readme = @'
+          青云翻译器 H2I.55 Windows x64 统一控制中心测试包
+
+          类型：未签名、免安装、ZIP 解压运行
+          程序：QingyunTranslator-H2I55-UnifiedUI.exe
+          构建来源：GitHub Actions H2I.55 unified WhatsApp and Signal UI workflow
+          源码提交：__BUILD_SHA__
+
+          重要：这是内部测试包，不是正式员工发布版。
+
+          员工登录模式：__LOGIN_MODE__
+          - 账号数据按员工独立保存，本机测试账号与云端员工分开。
+          - 不自动接管旧版资料。新工作区第一次打开时没有旧账号或聊天记录。
+          - 使用右上角“退出登录”切换员工。关闭主窗口可能仅最小化到托盘。
+          - 检查同一员工重新登录后的分组、账号与历史。不同员工不可见彼此账号。
+
+          H2I.55 界面：
+          操作前完全退出并复制备份 %APPDATA%\QingyunEmployees。重新登录或删除会升级账号索引，旧版无法读取新格式。
+          停止全部 Signal 账号后点击卡片 ⋮。重新登录保留原目录，点击启动获取二维码。删除移入本机回收站，不解除手机关联。
+          - 品牌栏 48px，全局 DeepL 额度工具栏 42px。
+          - 翻译设置支持 DeepL 个人 API 和 Google Cloud。每次登录需明确授权，默认关闭。
+          - 授权后可见英文消息自动翻译。默认中文翻译后发送，已发英文显示中文。可选预览。未启用时中文直接发送。
+          - 左侧导航 76px，管理面板 340px，账号卡片目标高度 82px。
+          - 每个分组都能独立添加项目：WhatsApp 添加会话，Signal 添加账号。
+          - 分组可展开/收起；卡片只有一个启动/关闭按钮；点击卡片只选中。
+          - Escape 静默关闭当前青云弹窗，或从 Signal 聊天工作区返回账号管理区；不显示快捷键提示。
+          - Signal 卡片读取已关联账号的个人姓名、手机号和可用头像。
+
+          WhatsApp 适配边界：
+          - 点击打开进入独立 WhatsApp Web 窗口，新会话需要扫码，仅测试普通文字。
+          - WhatsApp v0.8.9 稳定版源代码、翻译引擎、消息历史、发送逻辑、DeepL 共享额度账本和用户名管理未被修改。
+          - 网页结构变更可能影响翻译，请先在测试会话确认发送语言。
+
+          本次优先核对四个账号。卡片提示身份重复、资料缺失或显示二维码时，保留目录，不要扫码或发消息。
+          本地身份核对只能反映当前资料，无法证明原登录仍然有效。
+
+          首次实机测试前：
+          1. 完全退出旧版青云翻译器，确认任务管理器中没有残留青云测试进程。
+          2. 先备份整个目录：
+             %APPDATA%\QingyunSignalPilot\pilot-primary
+             以及同目录上一级的 H2I51-workspace-groups.json（若存在），还有 %APPDATA%\QingyunSignalPilot\signal-accounts.json 和 accounts 子目录（若存在）。
+             不要删除、移动或覆盖这些目录及文件。
+          3. 不要卸载旧版本；不要重新扫码、重新关联或清除现有 Signal 资料。
+          4. 将本 ZIP 解压到独立目录，例如：
+             D:\QingyunApps\QingyunTranslator-H2I55-Windows-x64-UnifiedUI-TEST
+          5. 使用测试账号登录，验证切换前后的工作区。不要重新关联旧账号。
+          6. 备份新版数据时请保留完整的 %APPDATA%\QingyunEmployees 目录。
+
+          数据边界：
+          - CI 使用全新临时配置，不读取、上传或修改你的真实账号、消息、备份或本机账号目录。
+          - 本测试程序未签名，Windows 可能显示 SmartScreen 提示。
+          - 如发现账号或历史异常，请立即退出，不要继续扫码或写入新消息。
+
+          EXE SHA-256:
+          '@
+          $readme = $readme.Replace('__LOGIN_MODE__', 'local-test')
+          $readme = $readme.Replace('__BUILD_SHA__', $env:GITHUB_SHA)
+          $readme += [Environment]::NewLine + $exeHash + '  ' + $exeName + [Environment]::NewLine
+          Set-Content -LiteralPath (Join-Path $stageRoot 'README_FIRST.txt') -Value $readme -Encoding utf8
+          $zip = Join-Path (Get-Location) 'QingyunTranslator-H2I55-Windows-x64-UnifiedUI-TEST.zip'
+          if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+          Compress-Archive -Path $stageRoot -DestinationPath $zip -CompressionLevel Optimal
+          if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { throw 'H2I52_TEST_PACKAGE_ZIP_MISSING' }
+          $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+          $checksum = $zipHash + '  QingyunTranslator-H2I55-Windows-x64-UnifiedUI-TEST.zip'
+          $checksumPath = Join-Path (Get-Location) 'QingyunTranslator-H2I55-Windows-x64-UnifiedUI-TEST.zip.sha256'
+          Set-Content -LiteralPath $checksumPath -Value $checksum -Encoding ascii
+          Write-Host ('H2I52_TEST_PACKAGE_BYTES=' + (Get-Item -LiteralPath $zip).Length)
+          Write-Host ('H2I52_TEST_PACKAGE_SHA256=' + $zipHash)
+
+      - name: Upload Windows H2I.55 unified UI test package
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: QingyunTranslator-H2I55-Windows-x64-UnifiedUI-TEST
+          path: |
+            signal-upstream/QingyunTranslator-H2I55-Windows-x64-UnifiedUI-TEST.zip
+            signal-upstream/QingyunTranslator-H2I55-Windows-x64-UnifiedUI-TEST.zip.sha256
+          if-no-files-found: error
+          retention-days: 14

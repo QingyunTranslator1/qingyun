@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; form-action 'none'; base-uri 'none'; connect-src 'none'">
+  <title>青云翻译器 · 员工登录</title>
+  <link rel="stylesheet" href="login.css">
+  <script defer src="login.js"></script>
+</head>
+<body>
+<header><b>Q</b> 青云翻译器 <small>H2I.53 Fix03</small></header>
+<main>
+  <span id="badge">正在检查登录配置</span>
+  <h1 id="title">员工登录</h1>
+  <p id="help">登录后打开你的独立工作区。</p>
+  <form id="form" autocomplete="off">
+    <label for="name" id="label">员工邮箱</label>
+    <input id="name" maxlength="254" required autofocus spellcheck="false" autocomplete="off">
+    <label for="password">密码</label>
+    <input type="password" id="password" required maxlength="256" autocomplete="off">
+    <p id="message" role="alert"></p>
+    <button id="submit" disabled>登录工作区</button>
+  </form>
+  <button id="toggle" type="button" hidden>创建本机测试账号</button>
+</main>
+<footer>旧版 Signal 资料单独保留，不会自动导入。</footer>
+</body>
+</html>

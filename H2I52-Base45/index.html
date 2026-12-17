@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>青云翻译器 · 统一工作台 H2I.45</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="renderer.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">Q</div>
+        <div class="brand-copy">
+          <div class="brand-line"><strong>青云翻译器</strong><span class="version">H2I.45</span></div>
+          <span class="tagline">多平台聊天 · 实时翻译 · 统一管理</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="lab-badge">统一主壳架构验证</span>
+        <span class="quota-note">翻译额度：正式服务接入后显示</span>
+        <span class="window-dot" aria-hidden="true"></span>
+      </div>
+    </header>
+
+    <div class="body-layout">
+      <nav class="app-rail" aria-label="应用切换">
+        <button class="rail-item" type="button" data-home>
+          <span class="rail-icon">⌂</span><span>首页</span>
+        </button>
+        <div id="platform-nav" class="platform-nav" aria-label="通讯平台"></div>
+        <button class="rail-item" type="button" data-more>
+          <span class="rail-icon">▦</span><span>更多应用</span>
+        </button>
+        <div class="rail-spacer"></div>
+        <button class="rail-item" type="button" data-settings>
+          <span class="rail-icon">⚙</span><span>设置</span>
+        </button>
+      </nav>
+
+      <aside class="account-panel">
+        <div class="panel-heading">
+          <div>
+            <h1 id="platform-title">WhatsApp</h1>
+            <p id="platform-status">现有功能 · 统一主壳迁移验证中</p>
+          </div>
+          <span class="running-pill" id="running-pill">0 运行中</span>
+        </div>
+        <button class="primary-button" id="add-account" type="button">＋ 添加账号</button>
+        <button class="secondary-button" id="add-group" type="button">＋ 添加分组</button>
+        <label class="search-box">
+          <span>⌕</span>
+          <input id="account-search" type="search" placeholder="搜索账号 / 分组" autocomplete="off">
+        </label>
+        <div id="group-list" class="group-list" aria-label="账号分组">
+          <div class="empty-group">正在载入账号列表…</div>
+        </div>
+        <footer class="panel-footer">
+          <span id="account-count">账号 0</span>
+          <span id="running-count">运行中 0</span>
+        </footer>
+      </aside>
+
+      <main id="workspace" class="workspace">
+        <div class="workspace-empty">
+          <div class="empty-mark">Q</div>
+          <h2>青云统一工作区</h2>
+          <p>选择一个平台账号，点击卡片只会选中；只有点击「启动」才会打开独立会话。</p>
+          <p class="muted">本阶段验证主窗口、平台切换与账号隔离，不连接真实通讯账号。</p>
+        </div>
+      </main>
+    </div>
+
+    <dialog id="editor-dialog" class="editor-dialog">
+      <form id="editor-form">
+        <h2 id="editor-title">添加账号</h2>
+        <p id="editor-description">账号会归属当前平台，不会自动启动。</p>
+        <input id="editor-input" maxlength="80" autocomplete="off" placeholder="输入名称" required>
+        <div class="dialog-actions">
+          <button class="secondary-button" id="editor-cancel" type="button">取消</button>
+          <button class="primary-button" type="submit">确定</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="notice" class="notice" role="status" aria-live="polite"></div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>青云翻译器 · 统一工作台 H2I.55</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="renderer.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">Q</div>
+        <div class="brand-copy">
+          <div class="brand-line"><strong>青云翻译器</strong><span class="version">H2I.55</span></div>
+          <span class="tagline">多平台聊天 · 实时翻译 · 统一管理</span>
+        </div>
+      </div>
+      <div class="employee-bar">
+        <span id="employee-name" aria-live="polite">读取工作区…</span>
+        <button id="employee-logout" type="button">退出登录</button>
+      </div>
+    </header>
+
+    <section class="global-quota-toolbar" aria-label="Signal 翻译服务">
+      <div class="global-quota-main">
+        <span class="quota-mark" aria-hidden="true">◆</span>
+        <span class="global-quota-label">Signal 翻译</span>
+        <strong id="global-quota-value">--</strong>
+        <span class="global-quota-unit">字</span>
+      </div>
+      <div class="global-quota-actions">
+        <button id="global-quota-refresh" type="button" disabled title="刷新 DeepL 个人额度">↻ 刷新</button>
+        <button id="qy-settings" type="button">系统设置</button>
+        <button id="check-associations" type="button" title="请先停止所有 Signal 账号。只核对本地登录资料，不打开聊天。">核对登录</button>
+        <button id="recycle" type="button">账号回收站</button>
+        <button hidden id="global-username-management" type="button" disabled title="接入 v0.8.9 用户资料服务后启用">♙ 用户名管理</button>
+      </div>
+    </section>
+
+    <div class="body-layout">
+      <nav class="app-rail" aria-label="应用切换">
+        <button class="rail-item" type="button" data-home>
+          <span class="rail-icon">⌂</span><span>首页</span>
+        </button>
+        <div id="platform-nav" class="platform-nav" aria-label="通讯平台"></div>
+        <button class="rail-item" type="button" data-more>
+          <span class="rail-icon">▦</span><span>更多应用</span>
+        </button>
+        <div class="rail-spacer"></div>
+        <button class="rail-item" type="button" data-settings>
+          <span class="rail-icon">⚙</span><span>设置</span>
+        </button>
+      </nav>
+
+      <aside class="account-panel" id="account-panel">
+        <div class="panel-heading">
+          <div class="platform-mark" id="platform-mark">◉</div>
+          <div class="platform-heading-copy">
+            <h1 id="platform-title">WhatsApp</h1>
+            <p id="platform-status">稳定版功能保留 · 统一界面适配中</p>
+          </div>
+          <span class="running-pill" id="running-pill">0 运行中</span>
+        </div>
+
+        <div class="action-row">
+          <button class="primary-button" id="add-account" type="button">＋ 添加会话</button>
+          <button class="secondary-button" id="add-group" type="button">＋ 添加分组</button>
+        </div>
+
+        <label class="search-box">
+          <span class="search-icon">⌕</span>
+          <input id="account-search" type="search" placeholder="搜索姓名 / 会话 / 备注" autocomplete="off">
+        </label>
+
+        <div id="group-list" class="group-list" aria-label="账号与会话分组">
+          <div class="empty-group">正在载入列表…</div>
+        </div>
+
+        <footer class="panel-footer">
+          <span id="account-count">会话 0</span>
+          <span id="running-count">运行中 0</span>
+        </footer>
+      </aside>
+
+      <main id="workspace" class="workspace">
+        <div id="workspace-placeholder" class="workspace-empty">
+          <div class="empty-mark">Q</div>
+          <h2 id="workspace-title">青云统一工作区</h2>
+          <p id="workspace-description">选择一个平台和会话。点击卡片只会选中，启动与关闭由卡片右侧的单一按钮控制。</p>
+          <p id="workspace-note" class="muted">WhatsApp 与 Signal 共用同一套控制中心；各自的聊天功能由平台适配器提供。</p>
+        </div>
+      </main>
+    </div>
+
+    <dialog id="editor-dialog" class="editor-dialog">
+      <form id="editor-form">
+        <h2 id="editor-title">添加会话</h2>
+        <p id="editor-description">新建后保持停止状态，不会自动启动。</p>
+        <input id="editor-input" maxlength="80" autocomplete="off" placeholder="输入名称" required>
+        <label id="editor-group-field" class="editor-group-field">
+          添加到分组
+          <select id="editor-group" aria-label="选择目标分组"></select>
+        </label>
+        <div class="dialog-actions">
+          <button class="secondary-button" id="editor-cancel" type="button">取消</button>
+          <button class="primary-button" type="submit">确定</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="qy-dialog" class="editor-dialog">
+      <form id="qy-form" autocomplete="off">
+        <h2>系统设置 · 消息翻译</h2>
+        <label>适用范围<select id="scope"></select></label>
+        <p id="inherit"></p>
+        <fieldset id="rules">
+          <legend>消息收发</legend>
+          <label><input type="checkbox" id="incoming"> 收到英文，在原文下显示简体中文</label>
+          <label><input type="checkbox" id="draft"> 输入中文，翻译成英文后发送</label>
+          <label><input type="checkbox" id="preview"> 发送前预览英文，确认后再发</label>
+          <label><input type="checkbox" id="outgoing"> 已发英文，在本机显示中文对照</label>
+          <button type="button" id="applyRules" class="primary-button">保存规则</button>
+          <button type="button" id="resetRules" class="secondary-button">恢复继承</button>
+        </fieldset>
+        <p>单个账号优先，其次是平台，最后是全部账号。关闭发送翻译或服务后，中文将直接发送。</p>
+        <h3>共用翻译服务</h3>
+        <label>翻译服务<select id="qy-engine">
+          <option value="deepl">DeepL · 个人 API</option>
+          <option value="google">Google Cloud Translation</option>
+        </select></label>
+        <label>API 密钥<input id="qy-key" type="password" autocomplete="new-password" maxlength="250" placeholder="留空使用已保存的 DeepL 密钥"></label>
+        <label id="qy-save"><input type="checkbox" id="qy-remember"> 加密保存 DeepL 密钥</label>
+        <label><input type="checkbox" id="qy-consent" required> 我同意将 Signal 和 WhatsApp 可见的收到及已发英文文字和提交翻译的中文草稿发给所选服务，可能计费。译文在本机加密缓存。</label>
+        <p>规则保存在本机，服务每次登录需启用。仅支持普通文字。WhatsApp 网页可能包含限时消息，请按需关闭翻译。</p>
+        <div id="qy-info" role="status"></div>
+        <div class="dialog-actions">
+          <button id="qy-off" class="secondary-button" type="button">关闭并忘记密钥</button>
+          <button id="qy-cancel" class="secondary-button" type="button">返回</button>
+          <button id="qy-enable" class="primary-button" type="submit">启用</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="notice" class="notice" role="status" aria-live="polite"></div>
+  </div>
+  <dialog id="account-manager" class="editor-dialog" aria-label="管理 Signal 账号"></dialog>
+</body>
+</html>

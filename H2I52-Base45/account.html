@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>青云平台模块隔离视图</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="account.js"></script>
+</head>
+<body class="account-view">
+  <header class="platform-view-header">
+    <div>
+      <strong id="account-title">平台账号</strong>
+      <small>独立账号视图 · 本地模拟</small>
+    </div>
+    <span class="mock-status">未连接真实平台</span>
+  </header>
+  <div class="platform-view-body">
+    <aside class="mock-conversation-list">
+      <div class="mock-search">⌕ 搜索聊天或联系人</div>
+      <div class="mock-empty-list">
+        <span>▤</span>
+        <strong>会话列表为空</strong>
+        <small>真实联系人与聊天由对应平台模块提供。</small>
+      </div>
+    </aside>
+    <main class="mock-chat">
+      <div class="mock-chat-empty">
+        <div class="empty-mark">Q</div>
+        <h2>平台适配器占位视图</h2>
+        <p>此阶段只验证青云统一窗口、平台切换和账号隔离。</p>
+        <p>这里尚未嵌入真实 WhatsApp 或 Signal 页面，也不会连接网络。</p>
+      </div>
+      <div class="mock-composer">
+        <span>＋</span>
+        <div>输入消息…（真实平台接入后启用）</div>
+        <button type="button" disabled>发送</button>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

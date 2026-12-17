@@ -1,0 +1,19 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5fc;color:#22243f;font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:22px 36px;font-weight:650;font-size:17px}
+header b{display:grid;place-items:center;background:linear-gradient(145deg,#8377ff,#5048df);border-radius:10px;color:white;width:32px;height:32px}
+small{margin-left:auto;color:#72758d;font-size:12px}
+main{background:white;margin:0 32px;padding:26px 32px 18px;border:1px solid #e6e7f5;border-radius:18px;box-shadow:0 12px 34px #35356b09}
+#badge{color:#5148ba;background:#f1efff;font-weight:600;font-size:12px;padding:4px 9px;border-radius:6px}
+h1{font-size:25px;margin:13px 0 4px}
+p,footer{font-size:13px;color:#666b82;margin:0}
+form{margin-top:18px}
+input,button{width:100%;font:inherit;border-radius:9px;height:42px}
+label{display:block;margin:13px 0 6px;font-weight:600}
+input{padding:0 12px;border:1px solid #daddeb}
+input:focus{outline:2px solid #bcb7fa;outline-offset:1px}
+button{cursor:pointer;font-weight:600;background:#584be0;border:0;color:white}
+button:disabled{opacity:.62;cursor:wait}
+#toggle{background:transparent;color:#534bc2;font-size:13px;margin-top:3px}
+#message{min-height:43px;line-height:18px;color:#b13844;padding:5px 0}
+footer{text-align:center;margin:19px 0;font-size:12px}
