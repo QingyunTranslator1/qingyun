@@ -51,10 +51,6 @@ function createIdentityService({base,config,fetchImpl,onSession}) {
     busy = true;
     try {
       if (cloud) {
-        if(action==='register'&&onSession){
-          const result=await cloud.register(account,password);
-          throw Error(result.mailSent?'注册成功，请点击邮箱验证链接后登录。':'注册成功，验证邮件发送失败，请重新发送。');
-        }
         if (action !== 'login') throw Error('请使用已有的员工邮箱登录。');
         const info = await cloud.login(account,password);
         if (!info.verified || info.disabled || !info.email || info.email.toLowerCase() !== account) {

@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const {EventEmitter}=require('node:events');
-const {resolveName}=require('../H2I52-Auth/username.cjs');
+const {bindings}=require('../H2I52-Auth/username.cjs');
 const {createGuard}=require('../H2I53/core/account-guard.cjs');
 const {registerWindows,cleanProfile}=require('../H2I53/core/activity.cjs');
 function temp(t){
@@ -13,18 +13,15 @@ function temp(t){
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   return dir;
 }
-test('Fix09 email sign-in preserves UID and uses the cloud name on resume',async()=>{
-  const who={uid:'a',email:'example@example.org',session:{idToken:'first',refreshToken:'old'}};
-  assert.equal((await resolveName(who)).label,'example');
-  const api={updateProfile:async(token,name)=>{
-    assert.equal(token,'first');
-    return {uid:'a',displayName:name,idToken:'second',refreshToken:'new'};
-  }};
-  const result=await resolveName({...who,api,requested:'🍀'});
-  assert.deepEqual(result,{label:'🍀',session:{idToken:'second',refreshToken:'new'}});
-  assert.equal((await resolveName({...who,displayName:'张三',requested:''})).label,'张三');
-  await assert.rejects(resolveName({...who,requested:who.email}),/用户名/);
-  await assert.rejects(resolveName({...who,api,uid:'b',requested:'username'}),/未确认/);
+test('Fix10 keeps the registered username after logout, old client changes and matching email on another UID',t=>{
+  const base=temp(t),storage={isEncryptionAvailable:()=>true,encryptString:v=>Buffer.from(v),decryptString:v=>v.toString()};
+  const read=(uid,name)=>bindings(base,'demo-project',storage).readOrBind(uid,'example@example.org',name);
+  assert.equal(read('account-1','🍀'),'🍀');
+  assert.equal(read('account-1','Changed'),'🍀');
+  assert.equal(read('account-2','张三'),'张三');
+  assert.equal(read('account-2',''),'张三');
+  assert.equal(read('account-3',''),'example');
+  assert.equal(read('account-3','Renamed'),'example');
 });
 test('Fix09 one profile lookup supports manual login and auto login without leaking the email as a name',async t=>{
   const {createIdentityService}=require('../H2I52-Auth/identity.cjs');

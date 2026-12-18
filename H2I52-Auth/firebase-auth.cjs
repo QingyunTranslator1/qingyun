@@ -73,29 +73,17 @@ function createFirebaseAuth({apiKey,fetchImpl=globalThis.fetch,timeoutMs=12000})
   async function register(email,password,displayName=''){
     if(!validEmail(email))throw Error('请输入有效的邮箱地址。');
     if(!validPassword(password))throw Error('密码至少 6 位、最多 128 位。');
-    if(displayName!==''&&!validDisplayName(displayName))throw Error('用户名需为 1–32 个字符，支持汉字、字母、数字和表情，请勿填写邮箱。');
-    const result=await request('signUp',{email:email.trim().toLowerCase(),password,returnSecureToken:true});
-    let profileSaved=!displayName,token=result.idToken;
-    if(displayName){
-      try{const profile=await request('update',{idToken:result.idToken,displayName:displayName.trim(),returnSecureToken:true});
-        if(profile.localId!==result.localId)throw Error('identity mismatch');
-        token=profile.idToken||token;profileSaved=true;
-      }catch(_){profileSaved=false;} // Registration already exists; do not retry signup.
-    }
+    if(!validDisplayName(displayName))throw Error('用户名需为 1–32 个字符，支持汉字、字母、数字和表情，请勿填写邮箱。');
+    const username=displayName.trim().normalize('NFC');
+    const result=await request('signUp',{email:email.trim().toLowerCase(),password,displayName:username,returnSecureToken:true});
+    const token=result.idToken;
     pendingVerification={email:email.trim().toLowerCase(),token,until:Date.now()+600000};
     const recent=pendingVerification;
     setTimeout(()=>{if(pendingVerification===recent)pendingVerification=undefined},600000).unref();
     let mailSent=true;
     try{await request('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:token});}
     catch(_){mailSent=false;}
-    return displayName?{email:result.email||email,mailSent,profileSaved}: {email:result.email||email,mailSent};
-  }
-  async function updateProfile(idToken,displayName){
-    if(!validDisplayName(displayName))throw Error('用户名需为 1–32 个字符，支持汉字、字母、数字和表情，请勿填写邮箱。');
-    if(typeof idToken!=='string'||!idToken)throw Error('请先登录云端账号。');
-    const r=await request('update',{idToken,displayName:displayName.trim(),returnSecureToken:true});
-    if(typeof r.localId!=='string'||!r.localId)throw Error('更新资料身份验证失败。');
-    return {uid:r.localId,displayName:r.displayName||displayName.trim(),idToken:r.idToken||idToken,refreshToken:r.refreshToken||null};
+    return {email:result.email||email,mailSent,uid:result.localId,displayName:username};
   }
   async function resendVerification(idToken){await request('sendOobCode',{requestType:'VERIFY_EMAIL',idToken});return true;}
   async function changePassword(email,current,next){
@@ -122,6 +110,6 @@ function createFirebaseAuth({apiKey,fetchImpl=globalThis.fetch,timeoutMs=12000})
     if(recent?.email===email&&recent.until>Date.now())return resendVerification(recent.token);
     if(!password)throw Error('请先输入该邮箱的密码，再重发验证邮件。');
     return resendVerification((await login(email,password)).idToken);
-  },changePassword,login,register,lookup,updateProfile,resendVerification,resetPassword,refresh,refreshSession});
+  },changePassword,login,register,lookup,resendVerification,resetPassword,refresh,refreshSession});
 }
 module.exports={createFirebaseAuth,readFirebaseConfig,validEmail,validPassword,validDisplayName};

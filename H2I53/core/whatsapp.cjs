@@ -181,8 +181,14 @@ function create({locked,accounts,electron}) {
       w.webContents.send('qy55:state',locked()?{active:false}:state(id));
   }
   const shown=id=>Boolean(visible&&views.get(id)===visible&&!host.isDestroyed()&&host.isVisible()&&!host.isMinimized());
+  function pickAvatar(id){
+    const wc=views.get(id)?.webContents;
+    if(locked()||!shown(id)||!wc||wc.isDestroyed()||!allowed(wc.getURL()))return {ok:false};
+    wc.send('qy55:pick-avatar');
+    return {ok:true};
+  }
   async function ownAvatar(id,{x,y,size}){
-    if(locked()||!shown(id)||![x,y,size].every(Number.isSafeInteger)||x<0||y<0||size<24||size>300)return;
+    if(locked()||!shown(id)||![x,y,size].every(Number.isSafeInteger)||x<0||y<0||size<18||size>300)return;
     const view=views.get(id),wc=view.webContents;
     const bounds=view.getBounds(),scale=wc.getZoomFactor();
     const left=Math.round(x*scale),top=Math.round(y*scale),width=Math.round(size*scale);
@@ -192,6 +198,6 @@ function create({locked,accounts,electron}) {
     const bytes=photo.resize({width:88,height:88,quality:'best'}).toJPEG(82);
     if(bytes.length>32&&bytes.length<17500)return 'data:image/jpeg;base64,'+bytes.toString('base64');
   }
-  return {open,layout,close,identify,notify,shown,ownAvatar,focused:id=>Boolean(visible&&views.get(id)===visible&&visible.webContents.isFocused())};
+  return {open,layout,close,identify,notify,shown,ownAvatar,pickAvatar,focused:id=>Boolean(visible&&views.get(id)===visible&&visible.webContents.isFocused())};
 }
 module.exports={create,allowed,browserAgent};

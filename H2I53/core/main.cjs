@@ -30,7 +30,10 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
         return true;
       }else{
         const wa=web.identify(event);
-        if(wa)activity.report('whatsapp',wa,sender,data);
+        if(wa){
+          if(data?.picked===true&&!web.shown(wa))return false;
+          return activity.report('whatsapp',wa,sender,data);
+        }
       }
     }catch{/* Ignore detached frames. */}
   });
@@ -64,6 +67,7 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
         return {cards:activity.snapshot()};
       }
       if(request?.action==='testNotification')return {ok:systemAlert(null,null,event.sender,locked)};
+      if(request?.action==='pickWebAvatar')return web.pickAvatar(request.id);
       if(request?.action==='editProfile')return activity.edit(request);
       if(request?.action==='display'){
         if(request.value!==undefined){

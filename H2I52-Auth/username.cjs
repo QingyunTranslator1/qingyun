@@ -1,16 +1,30 @@
 'use strict';
+const fs=require('node:fs');
+const path=require('node:path');
 const {validDisplayName}=require('./firebase-auth.cjs');
-// Called only after email verification and UID matching, including on resume.
-// The email remains the login credential and UID remains the workspace key.
-async function resolveName({api,email,uid,session,displayName,requested}){
-  const name=typeof requested==='string'?requested.trim().normalize('NFC'):'';
-  if(name&&!validDisplayName(name))throw Error('用户名需要 1–32 个字符，支持文字和表情，请勿填写邮箱。');
-  if(name&&name!==displayName){
-    const updated=await api.updateProfile(session.idToken,name);
-    if(updated.uid!==uid||updated.displayName!==name)throw Error('用户名保存未确认，请重新登录。');
-    session={idToken:updated.idToken||session.idToken,refreshToken:updated.refreshToken||session.refreshToken};
+const {scopeHash}=require('./cloud-workspace.cjs');
+
+// Stored separately from the optional remember-login record. Never use the
+// display name as a key, credential, or authorization decision.
+function bindings(base,projectId,storage){
+  function readOrBind(uid,email,displayName){
+    const key=scopeHash(projectId,uid);
+    const dir=path.join(base,'login','names-v1');
+    const dest=path.join(dir,key+'.bin');
+    const label=validDisplayName(displayName)?displayName.trim():email.split('@')[0]||'青云用户';
+    if(!storage.isEncryptionAvailable())return label;
+    try{
+      fs.mkdirSync(dir,{recursive:true,mode:0o700});
+      if(!fs.existsSync(dest)){
+        const row=storage.encryptString(JSON.stringify({key,label}));
+        try{fs.writeFileSync(dest,row,{flag:'wx',mode:0o600});return label}
+        catch(e){if(e.code!=='EEXIST')throw e;}
+      }
+      const saved=JSON.parse(storage.decryptString(fs.readFileSync(dest)));
+      if(saved.key===key&&typeof saved.label==='string'&&saved.label.trim())return saved.label;
+    }catch{/* Cloud identity is still valid if the Windows user or storage changed. */}
+    return label;
   }
-  const label=name||(validDisplayName(displayName)?displayName.trim():email.split('@')[0]||'青云用户');
-  return {session,label};
+  return {readOrBind};
 }
-module.exports={resolveName};
+module.exports={bindings};

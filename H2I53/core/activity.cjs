@@ -68,21 +68,25 @@ function createActivity({directory,storage,locked,accounts,changed,alert,now=Dat
     const was=c.unread;
     const fresh=data?.fresh===true||(platform==='whatsapp'&&known&&was!==undefined&&count>was);
     if(known)c.unread=data.signedOut?undefined:count;
-    let dirty=known&&was!==count;
+    let saved=true,dirty=known&&was!==count;
     if(data?.profile||data?.signedOut){
       const next=cleanProfile(data.profile);
       const different=next.phoneNumber&&c.auto.phoneNumber&&
         next.phoneNumber.replace(/\D/g,'')!==c.auto.phoneNumber.replace(/\D/g,'');
       const reset=different||data.signedOut===true;
       try{
-        if(save(c,reset?next:{...c.auto,...next},reset?{}:c.manual))dirty=true;
-      }catch{/* A blocked profile write must not disable unread alerts. */}
+        const manual=reset?{}:{...c.manual};
+        if(platform==='whatsapp'&&data.picked===true&&next.avatarDataUrl)delete manual.avatarDataUrl;
+        if(data.profile?.avatarDataUrl&&!next.avatarDataUrl)saved=false;
+        if(save(c,reset?next:{...c.auto,...next},manual))dirty=true;
+      }catch{saved=false;}
     }
     if(dirty)changed();
     if(fresh&&(c.lastAlert===undefined||now()-c.lastAlert>=2500)){
       c.lastAlert=now();
       alert(platform,account.label);
     }
+    return saved;
   }
   return {edit,snapshot,report};
 }

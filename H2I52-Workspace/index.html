@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>青云翻译器 · 统一工作台 H2I.56 Fix09</title>
+  <title>青云翻译器 · 统一工作台 H2I.56 Fix10</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="renderer.js"></script>
   <script defer src="display.js"></script>
@@ -15,7 +15,7 @@
       <div class="brand">
         <div class="brand-mark">Q</div>
         <div class="brand-copy">
-          <div class="brand-line"><strong>青云翻译器</strong><span class="version">H2I.56 Fix09</span></div>
+          <div class="brand-line"><strong>青云翻译器</strong><span class="version">H2I.56 Fix10</span></div>
           <span class="tagline">多平台聊天 · 实时翻译 · 统一管理</span>
         </div>
       </div>
@@ -219,6 +219,7 @@
       <label>姓名<input id="own-name" autocomplete="off" maxlength="128"></label>
       <label>手机号码<input id="own-phone" type="tel" autocomplete="off" maxlength="30"></label>
       <label>头像<input id="own-photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <button type="button" id="own-pick" class="secondary-button" hidden>从 WhatsApp 选取本人头像</button>
       <p role="status" id="own-info"></p>
       <div class="dialog-actions">
         <button class="secondary-button" id="own-reset" type="button">恢复同步</button>

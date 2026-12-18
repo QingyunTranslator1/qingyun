@@ -9,8 +9,10 @@ test('six-character cloud registration and same-email resend',async()=>{
       return {ok:true,json:async()=>({idToken:'test-only'})};
     }
   });
-  await assert.rejects(api.register(mail,'12345'));
-  await api.register(mail,'123456');
+  await assert.rejects(api.register(mail,'12345','Demo'));
+  await assert.rejects(api.register(mail,'123456'));
+  await api.register(mail,'123456','Demo');
+  assert.equal(calls[0].displayName,'Demo');
   await api.resendFor(mail,'');
   await assert.rejects(api.resendFor('other@example.org',''));
   assert.equal(calls.length,3);

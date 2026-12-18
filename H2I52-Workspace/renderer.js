@@ -24,7 +24,7 @@
     const show=state?.activePlatformId==='whatsapp' && webActive &&
       !document.querySelector('dialog[open]');
     const {x,y,width,height}=workspace.getBoundingClientRect();
-    void api.translation({action:'layoutWeb',id:show?webActive:null,
+    return api.translation({action:'layoutWeb',id:show?webActive:null,
       bounds:show?{x,y,width,height}:null}).catch(()=>inform('聊天区域调整失败。'));
   }
   new ResizeObserver(layoutWeb).observe(workspace);
@@ -185,6 +185,22 @@
     };
     form.onsubmit=e=>{e.preventDefault();void save(false);};
     panel.oncancel=e=>{if(saving)e.preventDefault();};
+    const pick=document.getElementById('own-pick');
+    pick.hidden=platform.id!=='whatsapp';
+    pick.onclick=async()=>{
+      if(saving)return;
+      if(webActive!==account.id||!webRunning.has(account.id)){
+        info.textContent='请先打开对应的 WhatsApp 会话和本人资料页。';return;
+      }
+      if(image.files.length||name.value!==(manual.displayName||'')||phone.value!==(manual.phoneNumber||'')){
+        info.textContent='请先保存已修改的资料，再选取头像。';return;
+      }
+      panel.close();
+      const ready=await layoutWeb();
+      if(!ready?.ok||webActive!==account.id)return inform('请先切换到对应的 WhatsApp 会话。');
+      const result=await api.translation({action:'pickWebAvatar',id:account.id}).catch(()=>null);
+      if(!result?.ok)inform('请打开 WhatsApp 本人资料页后重试。');
+    };
     document.getElementById('own-reset').onclick=()=>void save(true);
     document.getElementById('own-cancel').onclick=()=>{if(!saving)panel.close();};
     panel.showModal();
@@ -449,7 +465,7 @@
 
     document.getElementById('platform-title').textContent = platform.name;
     document.getElementById('platform-status').textContent = state.groupReadOnly
-      ? '分组文件读取异常，已暂停写入并保留原文件' : platform.id==='whatsapp'?'内嵌聊天 · 账号独立存储 · Fix09':platform.statusLabel;
+      ? '分组文件读取异常，已暂停写入并保留原文件' : platform.id==='whatsapp'?'内嵌聊天 · 账号独立存储 · Fix10':platform.statusLabel;
     document.getElementById('platform-mark').textContent = platform.icon || 'Q';
     document.getElementById('platform-mark').className =
       'platform-mark ' + (platform.iconClass || '');
