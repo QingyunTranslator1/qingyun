@@ -64,7 +64,7 @@ function attachVoice(row,id){
   const bubble=row.querySelector('[data-testid="msg-container"]')||row.querySelector('.message-in,.message-out')||row;
   const box=document.createElement('div');
   box.dataset.qyVoice='1';
-  box.style.cssText='display:block;clear:both;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 sans-serif;padding:4px 5px 6px;user-select:text;color:inherit';
+  box.style.cssText='display:block;box-sizing:border-box;clear:both;width:100%;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 sans-serif;margin:5px 0;user-select:text;color:inherit';
   const button=document.createElement('button'),label=document.createElement('div');
   label.setAttribute('role','status');
   button.type='button';
@@ -94,10 +94,20 @@ function attachVoice(row,id){
   const live=()=>row.isConnected&&row.dataset.id===id&&box.isConnected&&row.closest('#main');
   const display=r=>{
     if(!live()||!r?.text)return;
-    label.textContent=r.text;
     button.hidden=!r.error;
     button.style.display=r.error?'inline-flex':'none';
-    label.style.cssText+=r.error?';font-size:12px;opacity:.85;margin-top:4px':';border-top:1px solid #85999155;padding-top:5px;margin-top:2px';
+    label.style.cssText='display:block;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;max-width:100%;'+
+      (r.error?'font-size:12px;opacity:.85;margin-top:4px':'font-size:var(--qy-size,15px);font-weight:500;border-radius:10px;padding:7px 10px;background:var(--qy-paper,#123D35);color:var(--qy-ink,#ADFAE0)');
+    const split=r.error?-1:r.text.indexOf('\n');
+    if(split>0){
+      const original=document.createElement('div'),translation=document.createElement('div');
+      original.dir=translation.dir='auto';
+      original.style.cssText='line-height:1.6;font-size:.94em;font-weight:400;opacity:.83;margin-bottom:5px;padding-bottom:5px;border-bottom:1px dashed color-mix(in srgb,currentColor 34%,transparent)';
+      translation.style.cssText='line-height:1.6;font-size:1em';
+      original.textContent=r.text.slice(0,split);
+      translation.textContent=r.text.slice(split+1);
+      label.replaceChildren(original,translation);
+    }else label.textContent=r.text;
     caption.textContent=r.error?'重试':'翻译';
   };
   const send=async(action,audio)=>{

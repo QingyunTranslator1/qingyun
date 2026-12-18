@@ -15,6 +15,12 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
   const invoke=req=>ipcRenderer.invoke('qy55:web',req).catch(()=>({error:true}));
   function update(next) {
     if(!next?.rules||!Number.isInteger(next.revision)||state&&next.revision<state.revision)return;
+    if(next.display&&document.documentElement){
+      const css=document.documentElement.style;
+      css.setProperty('--qy-ink',next.display.ink);
+      css.setProperty('--qy-paper',next.display.paper);
+      css.setProperty('--qy-size',next.display.size+'px');
+    }
     shown=next.shown;
     if(state?.revision===next.revision&&state.generation===next.generation){void scan();return;}
     badge?.remove();badge=null;
@@ -68,13 +74,21 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
       badge.style.cssText='position:fixed;left:50%;bottom:78px;z-index:99990;padding:3px 9px;border-radius:10px;background:#134e45;color:white;font:12px sans-serif;pointer-events:none';
       document.body.append(badge);
     }
-    if(badge.textContent!==label)badge.textContent=label;
+    if(badge.textContent!==label){
+      badge.textContent=label;
+      badge.style.opacity='1';
+      if(typeof setTimeout==='function'){
+        const current=badge;
+        current.style.transition='opacity .25s';
+        setTimeout(()=>{if(current.textContent===label)current.style.opacity='0'},2600);
+      }
+    }
   }
   function display(body,entry){
     const el=document.createElement('span');
     el.dataset.qy55='1';
     el.dir='auto';
-    el.style.cssText='display:block!important;clear:both;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;border-top:1px solid #80808055;margin-top:4px;padding:4px 0;font-size:14px;line-height:1.45;color:inherit;visibility:visible';
+    el.style.cssText='display:block!important;clear:both;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;box-sizing:border-box;max-width:100%;margin:6px 0 3px;padding:5px 10px;border-radius:9px;font-size:var(--qy-size,15px);font-weight:500;line-height:1.6;color:var(--qy-ink,#ADFAE0);background:var(--qy-paper,#123D35);visibility:visible';
     if(entry.result.uncertain){
       const button=document.createElement('button');
       button.type='button';

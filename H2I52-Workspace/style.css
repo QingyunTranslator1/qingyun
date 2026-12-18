@@ -261,3 +261,73 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 #qy-dialog input[type=checkbox]{accent-color:#087d6a;margin-right:6px}
 #qy-dialog p {font-size:12px;line-height:1.6;color:#576878}
 #qy-dialog .dialog-actions {flex-wrap:wrap}
+
+/* Display settings stay inside the 416px workspace rail while Signal is open. */
+:root { --accent:#5c54db; --on-accent:#fff; --accent-ink:#534ccb; }
+.brand-mark,.empty-mark,.primary-button { background:var(--accent); color:var(--on-accent); }
+.rail-item.active,.version,.group-add,.account-toggle:not(.adapter-pending),.account-avatar {
+  background:color-mix(in srgb,var(--accent) 11%,white);color:var(--accent-ink);
+}
+.rail-item:hover,.account-card:hover,.secondary-button:hover {background:color-mix(in srgb,var(--accent) 7%,white)}
+.account-card[data-selected="true"] {border-color:var(--accent);background:color-mix(in srgb,var(--accent) 5%,white)}
+.global-quota-main strong,.first-use-note strong,.account-details small.account-check,#employee-logout,
+#qy-dialog h3,#rules legend,.manage-more {color:var(--accent-ink)}
+#rules {border-color:color-mix(in srgb,var(--accent) 20%,white);background:color-mix(in srgb,var(--accent) 4%,white)}
+.editor-dialog input,.editor-dialog select,#qy-dialog button:focus-visible {outline-color:var(--accent)}
+#qy-dialog input[type=checkbox] {accent-color:var(--accent)}
+#qy-dialog {width:min(392px,calc(100vw - 24px));max-width:none;padding:18px 20px;scrollbar-width:thin}
+#qy-dialog [hidden] {display:none!important}
+.prefs-header,.display-line,.theme-select,.display-size {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.prefs-header h2 {font-size:18px;margin:0;letter-spacing:.5px}
+#prefs-close {width:28px;height:28px;border:0;background:#f5f6f9;color:#576177;font-size:20px;line-height:1;border-radius:50%}
+#prefs-close:hover {background:#eaedf3}
+.prefs-switch,.display-platforms {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.prefs-switch {background:#f1f3f8;padding:4px;border-radius:11px;margin:15px 0 18px}
+.prefs-switch button,.preview-modes button,.display-platforms button,#display-reset {border:0;background:transparent;color:#606b7e;font-size:13px;line-height:1.4}
+.prefs-switch button {padding:7px 0;border-radius:8px}
+.prefs-switch button[aria-pressed=true] {background:#fff;box-shadow:0 1px 4px #26375e1a;color:var(--accent-ink);font-weight:650}
+#display-controls {padding:0;margin:0;border:0;min-width:0}
+.display-line b {font-size:14px;font-weight:650}
+.display-line>span {font-size:11px;color:#646e83}
+#display-reset {color:var(--accent-ink);font-size:12px;padding:4px 0}
+.display-platforms {margin:10px 0 13px;gap:10px}
+.display-platforms button {display:flex;justify-content:center;align-items:center;gap:8px;border:1px solid #dce1ec;border-radius:9px;padding:8px 0;font-weight:600}
+.display-platforms button[aria-pressed=true] {border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,white);color:var(--accent-ink)}
+.display-platforms button>span {width:14px;height:14px;border-radius:50%;background:#169761;box-shadow:inset 0 0 0 3px #ffffffb0}
+#display-signal>span {background:#3c76ec;outline:1px dashed #3c76ec;outline-offset:1px}
+.display-grid {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#qy-dialog .display-grid label,#qy-dialog .display-size label {font-size:12px;color:#505a71;margin:0 0 5px}
+.color-control {display:flex;align-items:center;padding:4px 8px;gap:7px;border:1px solid #dce1ec;border-radius:9px;background:white}
+.color-control:focus-within {border-color:var(--accent)}
+#qy-dialog .color-control input {margin:0;border:0;padding:0;height:26px;outline:0;min-width:0}
+#qy-dialog .color-control input[type=text] {flex:1;font:13px Consolas,monospace;letter-spacing:.3px}
+#qy-dialog .color-control input[type=color] {flex:0 0 26px;border-radius:6px;cursor:pointer}
+.color-control input::-webkit-color-swatch-wrapper {padding:0}
+.color-control input::-webkit-color-swatch {border-radius:6px;border:1px solid #00000012}
+.display-size {margin:15px 0 17px}
+#qy-dialog .display-size label {white-space:nowrap;margin:0}
+#qy-dialog #bubble-size {height:22px;padding:0;margin:0;flex:1;min-width:60px;accent-color:var(--accent);cursor:pointer}
+#size-value {min-width:52px;text-align:center;background:#f1f3f8;padding:5px;border-radius:7px;font-size:12px;font-weight:650}
+.preview-modes {display:flex;gap:3px}
+.preview-modes button {padding:4px 10px;border-radius:7px;font-size:12px}
+.preview-modes button[aria-pressed=true] {color:var(--accent-ink);background:color-mix(in srgb,var(--accent) 10%,white);font-weight:600}
+#chat-preview {background:#eff2f6;border-radius:12px;padding:14px;margin-top:8px}
+.preview-card {max-width:95%;padding:11px;background:#fff;border-radius:4px 14px 14px 14px;box-shadow:0 2px 6px #293d5410}
+#sample-text {font-size:14px;line-height:1.45;color:#303744}
+#sample-audio {display:flex;gap:9px;align-items:center;font-size:12px;color:var(--accent-ink)}
+#sample-audio span {border-radius:50%;background:var(--accent);color:var(--on-accent);width:27px;height:27px;display:grid;place-items:center}
+#sample-audio svg {max-width:62%}
+#sample-result {margin-top:7px;line-height:1.6;font-weight:500;border-radius:9px;padding:6px 10px;overflow-wrap:anywhere}
+#sample-transcript {font-size:.94em;line-height:1.6;opacity:.83;font-weight:400;padding-bottom:5px;margin-bottom:5px;border-bottom:1px dashed color-mix(in srgb,currentColor 34%,transparent)}
+#contrast-tip,#display-msg {font-size:12px;line-height:1.5;color:#97530d}
+#contrast-tip {margin:5px 0 15px}
+#display-msg {color:#495672;margin-top:7px}
+.theme-select {margin-top:9px}
+.theme-select .color-control {width:120px}
+#accent-options {display:flex;gap:10px;padding-left:3px;align-items:center}
+#accent-options button {width:24px;height:24px;border-radius:50%;border:0}
+#accent-options button[aria-pressed=true] {outline:2px solid var(--accent);outline-offset:2px}
+#display-panel .dialog-actions {border-top:1px solid #eaedf2;padding-top:13px}
+#qy-dialog #display-save {padding:0 18px}
+#qy-dialog #display-cancel {min-width:70px}
+@media(max-width:370px){#accent-options {gap:6px}#accent-options button{width:18px;height:18px}.theme-select{flex-wrap:wrap}}

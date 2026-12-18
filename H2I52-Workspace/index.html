@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>青云翻译器 · 统一工作台 H2I.56 Fix06</title>
+  <title>青云翻译器 · 统一工作台 H2I.56 Fix07</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="renderer.js"></script>
+  <script defer src="display.js"></script>
 </head>
 <body>
   <div id="app">
@@ -14,7 +15,7 @@
       <div class="brand">
         <div class="brand-mark">Q</div>
         <div class="brand-copy">
-          <div class="brand-line"><strong>青云翻译器</strong><span class="version">H2I.56 Fix06</span></div>
+          <div class="brand-line"><strong>青云翻译器</strong><span class="version">H2I.56 Fix07</span></div>
           <span class="tagline">多平台聊天 · 实时翻译 · 统一管理</span>
         </div>
       </div>
@@ -112,8 +113,58 @@
     </dialog>
 
     <dialog id="qy-dialog" class="editor-dialog">
+      <header class="prefs-header">
+        <h2>系统设置</h2><button type="button" id="prefs-close" aria-label="关闭设置">×</button>
+      </header>
+      <nav class="prefs-switch" aria-label="设置类别">
+        <button type="button" id="general-tab" aria-pressed="true" aria-controls="qy-form">常规与翻译</button>
+        <button type="button" id="display-tab" aria-pressed="false" aria-controls="display-panel">显示设置</button>
+      </nav>
+      <section id="display-panel" hidden>
+        <fieldset id="display-controls" disabled>
+          <div class="display-line"><b>翻译气泡</b><button type="button" id="display-reset">恢复本平台默认</button></div>
+          <div class="display-platforms">
+            <button type="button" id="display-wa" aria-pressed="true"><span></span> WhatsApp</button>
+            <button type="button" id="display-signal" aria-pressed="false"><span></span> Signal</button>
+          </div>
+          <div class="display-grid">
+            <div><label for="ink-code">译文文字颜色</label>
+              <div class="color-control"><input id="ink-picker" type="color" aria-label="选择译文颜色"><input id="ink-code" type="text" maxlength="7" spellcheck="false" autocomplete="off"></div>
+            </div>
+            <div><label for="paper-code">气泡底色</label>
+              <div class="color-control"><input id="paper-picker" type="color" aria-label="选择气泡底色"><input id="paper-code" type="text" maxlength="7" spellcheck="false" autocomplete="off"></div>
+            </div>
+          </div>
+          <div class="display-size">
+            <label for="bubble-size">文字大小</label>
+            <input type="range" id="bubble-size" min="12" max="26" step="1">
+            <output id="size-value" for="bubble-size"></output>
+          </div>
+          <div class="display-line">
+            <b>实时预览</b>
+            <div class="preview-modes"><button type="button" id="show-text" aria-pressed="true">文字</button><button type="button" id="show-audio" aria-pressed="false">语音</button></div>
+          </div>
+          <div id="chat-preview">
+            <div class="preview-card">
+              <div id="sample-text">Good morning! How are you?</div>
+              <div id="sample-audio" hidden><span>▶</span><svg viewBox="0 0 180 28" width="180" height="28" aria-hidden="true"><path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M2 12v4m6 -9v14m6 -11v8m6 -15v22m6 -20v18m6 -13v8m6 -7v6m6 -13v20m6 -17v14m6 -9v4m6 -6v8m6 -13v18m6 -20v22m6 -19v16m6 -12v8m6 -6v4m6 -8v12m6 -16v20m6 -15v10m6 -8v6m6 -6v6m6 -13v20m6 -16v12m6 -9v6m6 -11v16m6 -19v22m6 -18v14m6 -11v8m6 -6v4m6 -7v10"/></svg> 0:04</div>
+              <div id="sample-result"><div id="sample-transcript" hidden>Good morning! How are you?</div>早上好！你今天怎么样？</div>
+            </div>
+          </div>
+          <div id="contrast-tip" role="status"></div>
+          <div class="display-line"><b>工作台主题色</b><span>两个平台共用</span></div>
+          <div class="theme-select">
+            <div id="accent-options"></div>
+            <div class="color-control"><input type="color" id="theme-picker" aria-label="自定义工作台主题色"><input id="theme-code" type="text" maxlength="7" autocomplete="off" spellcheck="false" aria-label="主题色代码"></div>
+          </div>
+        </fieldset>
+        <div id="display-msg" role="status"></div>
+        <div class="dialog-actions">
+          <button type="button" id="display-cancel" class="secondary-button">取消</button>
+          <button type="button" id="display-save" class="primary-button" disabled>保存显示设置</button>
+        </div>
+      </section>
       <form id="qy-form" autocomplete="off">
-        <h2>系统设置</h2>
         <label>点击窗口关闭按钮时
           <select id="closing"><option value="ask">每次询问</option><option value="tray">最小化到托盘</option><option value="quit">完全退出</option></select>
         </label>

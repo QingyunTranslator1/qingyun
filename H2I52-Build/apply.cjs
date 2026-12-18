@@ -129,7 +129,7 @@ function apply(root) {
   for (const name of ['workspace.cjs','platform-registry.cjs','renderer.js','preload.cjs','index.html','style.css']) {
     assert.equal(read(path.join(shell, name)), read(path.join(previous, name)), 'H2I.50 shell mismatch: ' + name);
   }
-  for (const name of ['group-store.cjs','workspace.cjs','platform-registry.cjs','renderer.js','index.html','preload.cjs','style.css']) {
+  for (const name of ['group-store.cjs','workspace.cjs','platform-registry.cjs','renderer.js','display.js','index.html','preload.cjs','style.css']) {
     fs.copyFileSync(path.join(source, name), path.join(shell, name));
   }
   fs.copyFileSync(path.join(__dirname, 'h2i52-pilot-builder.cjs'), path.join(root, 'h2i52-pilot-builder.cjs'));

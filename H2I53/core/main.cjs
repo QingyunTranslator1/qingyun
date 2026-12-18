@@ -4,6 +4,7 @@ const {createService}=require('./service.cjs');
 
 function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=()=>[]) {
   let revision=0,syncBusy=false;
+  const appearance=require('./display.cjs').displayStore(path.join(app.getPath('appData'),'qy55'),safeStorage);
   const prefs=require('./preferences.cjs').preferences(path.join(app.getPath('appData'),'qy55'),safeStorage);
   const web=require('./whatsapp.cjs').create({locked,accounts});
   const voice=require('./voice.cjs').create(path.join(app.getPath('appData'),'qy53','voice'),safeStorage);
@@ -13,7 +14,7 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
     storage:safeStorage,locked,accounts,changed:()=>notify(active()?.view.webContents)
   });
   function state(platform='signal',id=active()?.id) {
-    return {...service.status(),revision,active:true,rules:prefs.read(platform,id)};
+    return {...service.status(),revision,active:true,display:appearance.read()[platform],rules:prefs.read(platform,id)};
   }
   const waState=id=>({...state('whatsapp',id),shown:web.shown(id)});
   function notify(contents,off=false) {
@@ -25,6 +26,16 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
   ipcMain.handle('qy53:settings',async(event,request)=>{
     try {
       if (!trustedShell(event) || locked()) return {error:true};
+      if(request?.action==='display'){
+        if(request.value!==undefined){
+          appearance.save(request.value);
+          // Pure style change. Do not invalidate translation or draft requests.
+          web.notify(waState);
+          const contents=active()?.view.webContents;
+          if(contents&&!contents.isDestroyed())contents.send('qy53:state',state());
+        }
+        return {value:appearance.read(),defaults:appearance.defaults()};
+      }
       if(request?.action==='voiceSettings')return voice.settings(request);
       if(request?.action==='closing'){
         const policy=require('./close-policy.cjs').policy(app);

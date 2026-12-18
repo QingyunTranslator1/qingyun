@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-type State = {revision:number; generation?:number; active:boolean; engine?:string; rules?:Record<string,boolean>};
+type State = {revision:number; display?:{ink:string;paper:string;size:number}; generation?:number; active:boolean; engine?:string; rules?:Record<string,boolean>};
 type Answer = {error?:boolean; text?:string; busy?:boolean; uncertain?:boolean; blocked?:boolean; ok?:boolean; skip?:boolean};
 type Call = (request:Record<string,unknown>)=>Promise<Answer>;
 let invoke:Call = async()=>({});
@@ -17,7 +17,14 @@ export function qy53Connect(call:Call) {
 
 }
 export function qy53State(next:State) {
-  if (next.revision <= state.revision) return;
+  if(next.revision<state.revision)return;
+  if(next.display&&typeof document!=='undefined'&&document.documentElement){
+    const css=document.documentElement.style;
+    css.setProperty('--qy-ink',next.display.ink);
+    css.setProperty('--qy-paper',next.display.paper);
+    css.setProperty('--qy-size',String(next.display.size)+'px');
+  }
+  if(next.revision===state.revision)return;
   state=next;
   observers.forEach(fn=>fn());
 }
@@ -68,8 +75,10 @@ export function Qy53Bubble({chat,id,direction,text}:Row) {
   },[chat,id,text,direction,s,attempt]);
   if (!enabled(s) || s.rules?.[direction]===false) return null;
   return <span ref={ref} dir="auto" style={{display:'block',whiteSpace:'pre-wrap',overflowWrap:'anywhere',
-    fontSize:'0.94em',minHeight:1,marginTop:value?5:0,paddingTop:value?5:0,
-    borderTop:value?'1px solid currentColor':undefined,opacity:0.88}}>
+    clear:'both',boxSizing:'border-box',maxWidth:'100%',minHeight:1,lineHeight:1.6,
+    color:'var(--qy-ink,#D6E6FF)',fontSize:'var(--qy-size,15px)',fontWeight:500,
+    backgroundColor:value?'var(--qy-paper,#21334F)':'transparent',
+    borderRadius:9,marginTop:value?6:0,padding:value?'5px 10px':0}}>
     {value}{failed && <button type="button" onClick={e=>{
       e.stopPropagation(); retryOnce.current=true; retry(n=>n+1);
     }}>重试</button>}
