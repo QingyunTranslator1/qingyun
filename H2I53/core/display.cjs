@@ -4,6 +4,7 @@ const {createJournal}=require('./service.cjs');
 const key=createHash('sha256').update('qy56-bubble-display-v1').digest('hex');
 const defaults=()=>({
   theme:'#5C54DB',
+  themeMode:'system',
   whatsapp:{ink:'#ADFAE0',paper:'#123D35',size:15},
   signal:{ink:'#D6E6FF',paper:'#21334F',size:15}
 });
@@ -16,7 +17,8 @@ function normalize(data){
     if(!Number.isInteger(size)||size<12||size>26)throw Error('display size');
     return {ink:color(ink),paper:color(paper),size};
   }
-  return {theme:color(data.theme),whatsapp:platform(data.whatsapp),signal:platform(data.signal)};
+  const themeMode=['light','dark','system'].includes(data.themeMode)?data.themeMode:'system';
+  return {theme:color(data.theme),themeMode,whatsapp:platform(data.whatsapp),signal:platform(data.signal)};
 }
 function displayStore(directory,storage){
   const io=createJournal(directory,storage);
