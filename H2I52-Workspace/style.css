@@ -348,3 +348,52 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 #employee-name,.account-avatar,.account-display-name,#own-name {font-family:"Segoe UI","Microsoft YaHei","Segoe UI Emoji",sans-serif}
 .account-avatar-image {min-width:0;min-height:0;display:block;border-radius:50%}
 #own-pick {width:100%;height:34px;margin-bottom:8px;font-size:12px}
+
+/* Keep the native chat viewport anchored at the Fix10 boundaries. */
+.app-rail [data-home],.app-rail [data-more],.app-rail [data-settings],
+.tagline,.version,.quota-mark,#running-count,#workspace-note {display:none}
+.global-quota-toolbar {margin-left:0;background:#fff}
+.global-quota-actions button,#employee-logout {font-size:12px;border-color:transparent;background:transparent;color:#46546a}
+.global-quota-actions button:hover,#employee-logout:hover {background:#edf1f7}
+#qy-settings {color:var(--accent-ink);background:color-mix(in srgb,var(--accent) 9%,white)}
+.global-quota-label,.global-quota-unit,.panel-footer,.account-details small.account-status {font-size:11px}
+.global-quota-main strong {color:var(--accent-ink)}
+.app-rail {background:#f2f5fa}
+.workspace {background:#f6f8fc}
+.workspace-empty p {font-size:14px;line-height:1.8}
+.empty-mark {border-radius:18px;box-shadow:0 8px 22px #24395515}
+.account-card {border-color:transparent;border-radius:11px}
+.account-card[data-selected=true] {box-shadow:inset 3px 0 var(--accent);border-color:transparent}
+.group-name,.account-toggle {font-size:12px}
+.appearance {display:grid;grid-template-columns:1fr 1fr 1.35fr;background:#eff2f7;border-radius:10px;padding:4px;margin:10px 0 20px}
+.appearance button {border:none;border-radius:7px;background:transparent;color:#536077;font-size:13px;padding:8px 0}
+.appearance button[aria-pressed=true] {background:white;color:var(--accent-ink);font-weight:650;box-shadow:0 1px 4px #1b294522}
+button:focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+:root[data-scheme=dark] {
+  color-scheme:dark;--base:#111722;--surface:#192230;--raised:#242f40;--line:#344154;
+  --text:#edf2fa;--sub:#b3bfd2;color:var(--text);background:var(--base)
+}
+[data-scheme=dark] :is(body,#display-panel) {
+  --accent-ink:color-mix(in srgb,var(--accent) 32%,white)!important;
+  --tint:color-mix(in srgb,var(--accent) 20%,var(--surface));
+}
+[data-scheme=dark] :is(.workspace,.app-rail,.prefs-switch,.appearance,#chat-preview,.search-box,.color-control,.first-use-note) {
+  background:var(--base);color:var(--sub);border-color:var(--line)
+}
+[data-scheme=dark] :is(.topbar,.global-quota-toolbar,.account-panel,.account-card,.editor-dialog,.preview-card,.panel-footer) {
+  background:var(--surface);color:var(--text);border-color:var(--line)
+}
+[data-scheme=dark] :is(.workspace-empty h2,.account-details strong,.account-display-name,.search-box input,#sample-text,.editor-dialog h2,.editor-dialog label,.first-use-note strong) {color:var(--text)}
+[data-scheme=dark] :is(.employee-bar,.global-quota-label,.global-quota-unit,.rail-item,.panel-heading p,.workspace-empty p,.account-details small,.group-chevron,.group-count,.empty-group,.editor-dialog p,.display-line>span,.prefs-switch button,.appearance button,.display-platforms button,.preview-modes button,#display-msg,.panel-footer) {color:var(--sub)}
+[data-scheme=dark] :is(.secondary-button,.group-toggle,.group-heading,.manage-options button,.global-quota-actions button,#employee-logout,#prefs-close,#size-value,.editor-dialog select,.editor-dialog input:not([type=color]),.account-toggle.adapter-pending) {
+  background:var(--raised);color:var(--text);border-color:var(--line)
+}
+[data-scheme=dark] :is(.rail-item.active,.account-avatar,.group-add,.account-toggle:not(.adapter-pending),#qy-settings,#rules,.appearance button[aria-pressed=true],.prefs-switch button[aria-pressed=true],.display-platforms button[aria-pressed=true],.preview-modes button[aria-pressed=true]) {
+  background:var(--tint);color:var(--accent-ink);border-color:var(--line)
+}
+[data-scheme=dark] :is(.rail-item:hover,.account-card:hover,.secondary-button:hover,.manage-more:hover,.global-quota-actions button:hover,#employee-logout:hover,.manage-options button:hover,.group-toggle:hover) {background:#314056}
+[data-scheme=dark] .account-card[data-selected=true] {background:var(--tint);border-color:var(--accent-ink)}
+[data-scheme=dark] :is(.running-pill,.account-status.running) {color:#78e4b3;background:#16382f}
+[data-scheme=dark] :is(#qy-info,#own-info,.manage-delete,.account-details small.account-warning,#contrast-tip,#account-manager .manage-message) {color:#ffab95}
+[data-scheme=dark] #qy-dialog :is(.display-grid,.display-size) label {color:var(--sub)}
+[data-scheme=dark] #display-panel .dialog-actions {border-color:var(--line)}

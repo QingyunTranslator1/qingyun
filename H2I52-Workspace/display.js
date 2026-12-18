@@ -5,6 +5,22 @@
   const dialog=el('qy-dialog'),panel=el('display-panel'),controls=el('display-controls');
   const msg=el('display-msg'),save=el('display-save');
   let current,defaults,draft,platform,loading=false,saving=false;
+  const key='qingyun.workspace.appearance.v1';
+  const modes=Array.from(panel.querySelectorAll?.('[data-mode]') ?? []);
+  const systemDark=window.matchMedia?.('(prefers-color-scheme: dark)');
+  let saved='system',selected;
+  try{
+    const value=localStorage.getItem(key);
+    if(modes.some(b=>b.dataset.mode===value))saved=value;
+  }catch{}
+  function applyMode(mode){
+    selected=mode;
+    if(document.documentElement.dataset)document.documentElement.dataset.scheme=mode==='system'?(systemDark?.matches?'dark':'light'):mode;
+    for(const b of modes)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+  }
+  applyMode(saved);
+  systemDark?.addEventListener('change',()=>applyMode(selected));
+  for(const b of modes)b.onclick=()=>{applyMode(b.dataset.mode);msg.textContent='保存显示设置后生效，取消将还原。'};
   const hex=/^#[0-9a-f]{6}$/i;
   function luminance(color){
     const [r,g,b]=color.slice(1).match(/../g).map(x=>parseInt(x,16)/255)
@@ -95,7 +111,7 @@
   el('display-tab').onclick=()=>setTab(true);
   el('general-tab').onclick=()=>setTab(false);
   el('prefs-close').onclick=el('display-cancel').onclick=()=>{if(!saving&&!el('qy-enable').disabled)dialog.close()};
-  dialog.addEventListener('close',()=>{draft=null;setTab(false)});
+  dialog.addEventListener('close',()=>{applyMode(saved);draft=null;setTab(false)});
   async function load(){
     loading=true;
     try{
@@ -109,6 +125,7 @@
   }
   save.onclick=async()=>{
     if(saving||save.disabled)return;
+    const chosen=selected;
     controls.disabled=save.disabled=saving=true;
     msg.textContent='正在保存…';
     try{
@@ -116,6 +133,12 @@
       if(!reply?.value)throw Error();
       current=reply.value;
       paintTheme(document.documentElement,current.theme);
+      if(saved!==chosen){
+        try{localStorage.setItem(key,chosen)}
+        catch{msg.textContent='气泡与主题色已保存，无法保存主界面外观。';return}
+        saved=chosen;
+        applyMode(saved);
+      }
       msg.textContent='已保存，两个平台的显示设置已更新。';
     }catch{msg.textContent='保存失败，请重试。'}
     finally{controls.disabled=save.disabled=saving=false}
