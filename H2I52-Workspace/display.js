@@ -18,6 +18,13 @@
     target.style.setProperty('--accent-ink',light?'color-mix(in srgb, var(--accent) 52%, #131725)':color);
   }
   function pressed(id,on){el(id).setAttribute('aria-pressed',String(on))}
+  function applyAppearance(mode){
+    const selected=['light','dark','system'].includes(mode)?mode:'system';
+    document.documentElement.dataset.theme=selected;
+    for(const button of document.querySelectorAll('[data-theme-mode]')){
+      button.setAttribute('aria-pressed',String(button.dataset.themeMode===selected));
+    }
+  }
   function setTab(display){
     panel.hidden=!display;
     el('qy-form').hidden=display;
@@ -41,6 +48,7 @@
     const a=luminance(ink),b=luminance(paper);
     el('contrast-tip').textContent=(Math.max(a,b)+.05)/(Math.min(a,b)+.05)<4.5?'文字与底色接近，建议增大颜色对比。':'';
     paintTheme(panel,draft.theme);
+    applyAppearance(draft.themeMode);
     for(const option of el('accent-options').children)option.setAttribute('aria-pressed',String(option.dataset.color===draft.theme));
     const valid=['ink','paper','theme'].every(x=>hex.test(el(x+'-code').value));
     save.disabled=saving||!valid;
@@ -82,6 +90,9 @@
     el('accent-options').append(b);
   }
   el('bubble-size').oninput=e=>{draft[platform].size=Number(e.target.value);preview()};
+  for(const button of document.querySelectorAll('[data-theme-mode]')){
+    button.onclick=()=>{draft.themeMode=button.dataset.themeMode;applyAppearance(draft.themeMode)};
+  }
   el('display-wa').onclick=()=>{platform='whatsapp';render()};
   el('display-signal').onclick=()=>{platform='signal';render()};
   el('display-reset').onclick=()=>{draft[platform]={...defaults[platform]};render()};
@@ -103,6 +114,7 @@
       if(!reply?.value)throw Error();
       current=reply.value;defaults=reply.defaults;
       paintTheme(document.documentElement,current.theme);
+      applyAppearance(current.themeMode);
       if(!panel.hidden)start();
     }catch{msg.textContent='读取失败，请重新打开显示设置。'}
     finally{loading=false}
@@ -116,7 +128,8 @@
       if(!reply?.value)throw Error();
       current=reply.value;
       paintTheme(document.documentElement,current.theme);
-      msg.textContent='已保存，两个平台的显示设置已更新。';
+      applyAppearance(current.themeMode);
+      msg.textContent='已保存，主题和两个平台的显示设置已更新。';
     }catch{msg.textContent='保存失败，请重试。'}
     finally{controls.disabled=save.disabled=saving=false}
   };
