@@ -51,7 +51,7 @@
           <span class="rail-icon">▦</span><span>更多应用</span>
         </button>
         <div class="rail-spacer"></div>
-        <button class="rail-item" type="button" data-settings>
+        <button class="rail-item" type="button" data-settings hidden aria-hidden="true" tabindex="-1>
           <span class="rail-icon">⚙</span><span>设置</span>
         </button>
       </nav>
@@ -122,6 +122,14 @@
       </nav>
       <section id="display-panel" hidden>
         <fieldset id="display-controls" disabled>
+          <section class="appearance-mode" aria-labelledby="appearance-title">
+            <div class="display-line"><b id="appearance-title">外观模式</b><span>应用于青云工作台</span></div>
+            <div class="appearance-options">
+              <button type="button" id="theme-light" data-theme-mode="light" aria-pressed="false"><span aria-hidden="true">☀</span> 浅色</button>
+              <button type="button" id="theme-dark" data-theme-mode="dark" aria-pressed="false"><span aria-hidden="true">☾</span> 深色</button>
+              <button type="button" id="theme-system" data-theme-mode="system" aria-pressed="true"><span aria-hidden="true">▣</span> 跟随系统</button>
+            </div>
+          </section>
           <div class="display-line"><b>翻译气泡</b><button type="button" id="display-reset">恢复本平台默认</button></div>
           <div class="display-platforms">
             <button type="button" id="display-wa" aria-pressed="true"><span></span> WhatsApp</button>
