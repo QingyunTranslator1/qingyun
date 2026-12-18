@@ -1,4 +1,4 @@
-name: Qingyun H2I.56 Fix10 | Windows x64
+name: Qingyun H2I.57 | Windows x64
 on:
   push:
     branches: [h2i56]
@@ -150,7 +150,7 @@ jobs:
           echo 'H2I50_WHATSAPP_V089_STABLE_SOURCE_UNCHANGED=true'
           echo 'H2I50_SIGNAL_PROFILE_NAME_PHONE_AND_AVATAR_SYNC_ENABLED=true'
 
-      - name: Verify H2I.56 Fix10 offline regressions and install workspace
+      - name: Verify H2I.57 offline regressions and install workspace
         shell: bash
         run: |
           set -euo pipefail
@@ -242,7 +242,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm exec install-electron
 
-      - name: Generate, typecheck, and build the H2I.56 Fix10 unified control-center renderer
+      - name: Generate, typecheck, and build the H2I.57 unified control-center renderer
         working-directory: signal-upstream
         shell: bash
         timeout-minutes: 18
@@ -269,7 +269,7 @@ jobs:
           test -s h2i52-pilot-builder.cjs
           echo 'H2I52_PINNED_SIGNAL_AND_UNIFIED_CONTROL_CENTER_COMPILED=true'
 
-      - name: Package unsigned unpacked Windows x64 H2I.56 Fix10 unified control-center pilot
+      - name: Package unsigned unpacked Windows x64 H2I.57 unified control-center pilot
         working-directory: signal-upstream
         shell: pwsh
         timeout-minutes: 18
@@ -281,7 +281,8 @@ jobs:
           pnpm exec electron-builder --config ./h2i52-pilot-builder.cjs --win --x64 --dir --publish never
           if ($LASTEXITCODE -ne 0) { throw 'H2I52_UNSIGNED_UNIFIED_UI_PILOT_PACKAGING_FAILED' }
           $dir = Join-Path (Get-Location) 'qingyun-h2i56-unified-ui-output/win-unpacked'
-          $exe = Join-Path $dir 'QingyunTranslator-H2I56-UnifiedUI.exe'
+          Rename-Item -LiteralPath (Join-Path $dir 'QingyunTranslator-H2I56-UnifiedUI.exe') -NewName 'QingyunTranslator-H2I57-UnifiedUI.exe' -ErrorAction Stop
+          $exe = Join-Path $dir 'QingyunTranslator-H2I57-UnifiedUI.exe'
           if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'H2I52_EXPECTED_UNIFIED_UI_EXE_NOT_FOUND' }
           if (-not (Test-Path -LiteralPath (Join-Path $dir 'resources/app.asar') -PathType Leaf)) {
             throw 'H2I49_ORIGINAL_SIGNAL_RESOURCES_NOT_PACKAGED'
@@ -304,13 +305,13 @@ jobs:
           Write-Host 'H2I49_QINGYUN_WINDOWS_EXECUTABLE_RESOURCES_EMBEDDED=true'
           Write-Host 'H2I52_UNSIGNED_WINDOWS_UNIFIED_UI_PILOT_PACKAGED=true'
 
-      - name: Smoke H2I.56 Fix10 host and four isolated original Signal accounts with network blocked
+      - name: Smoke H2I.57 host and four isolated original Signal accounts with network blocked
         working-directory: signal-upstream
         shell: pwsh
         timeout-minutes: 12
         run: |
           $ErrorActionPreference = 'Stop'
-          $exe = Join-Path (Get-Location) 'qingyun-h2i56-unified-ui-output/win-unpacked/QingyunTranslator-H2I56-UnifiedUI.exe'
+          $exe = Join-Path (Get-Location) 'qingyun-h2i56-unified-ui-output/win-unpacked/QingyunTranslator-H2I57-UnifiedUI.exe'
           $profile = Join-Path $env:APPDATA 'QingyunSignalPilot/pilot-primary'
           if (Test-Path -LiteralPath $profile) { throw 'H2I49_DISPOSABLE_PROFILE_NOT_EMPTY_BEFORE_SMOKE' }
           Remove-Item Env:NODE_OPTIONS -ErrorAction SilentlyContinue
@@ -399,7 +400,7 @@ jobs:
           $out = Join-Path $env:GITHUB_WORKSPACE 'signal-upstream/qingyun-h2i56-unified-ui-output/win-unpacked/resources'
           & ./qingyun-lab/H2I52-Build/prepare-whisper.ps1 -ProjectRoot $out
 
-      - name: Create portable Windows H2I.56 Fix10 unified UI test ZIP and SHA-256
+      - name: Create portable Windows H2I.57 unified UI test ZIP and SHA-256
         if: success()
         working-directory: signal-upstream
         shell: pwsh
@@ -407,11 +408,11 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $buildDir = Join-Path (Get-Location) 'qingyun-h2i56-unified-ui-output/win-unpacked'
-          $exeName = 'QingyunTranslator-H2I56-UnifiedUI.exe'
+          $exeName = 'QingyunTranslator-H2I57-UnifiedUI.exe'
           $exe = Join-Path $buildDir $exeName
           if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'H2I52_TEST_PACKAGE_EXE_MISSING' }
           $stageParent = Join-Path $env:RUNNER_TEMP 'h2i52-test-package-stage'
-          $stageRoot = Join-Path $stageParent 'QingyunTranslator-H2I56-Windows-x64-UnifiedUI-TEST'
+          $stageRoot = Join-Path $stageParent 'QingyunTranslator-H2I57-Windows-x64-UnifiedUI-TEST'
           if (Test-Path -LiteralPath $stageParent) { Remove-Item -LiteralPath $stageParent -Recurse -Force }
           New-Item -ItemType Directory -Path $stageRoot -Force | Out-Null
           Copy-Item -Path (Join-Path $buildDir '*') -Destination $stageRoot -Recurse -Force
@@ -422,11 +423,11 @@ jobs:
           }
           $exeHash = (Get-FileHash -LiteralPath $stagedExe -Algorithm SHA256).Hash
           $readme = @'
-          青云翻译器 H2I.56 Fix10 Windows x64 统一控制中心测试包
+          青云翻译器 H2I.57 Windows x64 统一控制中心测试包
 
           类型：未签名、免安装、ZIP 解压运行
-          程序：QingyunTranslator-H2I56-UnifiedUI.exe
-          构建来源：GitHub Actions H2I.56 Fix10 unified WhatsApp and Signal UI workflow
+          程序：QingyunTranslator-H2I57-UnifiedUI.exe
+          构建来源：GitHub Actions H2I.57 unified WhatsApp and Signal UI workflow
           源码提交：__BUILD_SHA__
 
           重要：这是内部测试包，不是正式员工发布版。
@@ -437,7 +438,8 @@ jobs:
           - 使用右上角“退出登录”切换员工。关闭主窗口可能仅最小化到托盘。
           - 检查同一员工重新登录后的分组、账号与历史。不同员工不可见彼此账号。
 
-          H2I.56 Fix10 界面：
+          H2I.57 界面：
+          - 系统设置 → 显示设置 → 主界面外观，可选浅色、深色或跟随系统。
           - 在系统设置的显示设置中为两个平台分别调整译文文字颜色、字号和底色。工作台主题色共用。
           操作前完全退出并复制备份 %APPDATA%\QingyunEmployees。重新登录或删除会升级账号索引，旧版无法读取新格式。
           停止全部 Signal 账号后点击卡片 ⋮。重新登录保留原目录，点击启动获取二维码。删除移入本机回收站，不解除手机关联。
@@ -467,7 +469,7 @@ jobs:
              不要删除、移动或覆盖这些目录及文件。
           3. 不要卸载旧版本；不要重新扫码、重新关联或清除现有 Signal 资料。
           4. 将本 ZIP 解压到独立目录，例如：
-             D:\QingyunApps\QingyunTranslator-H2I56-Windows-x64-UnifiedUI-TEST
+             D:\QingyunApps\QingyunTranslator-H2I57-Windows-x64-UnifiedUI-TEST
           5. 使用测试账号登录，验证切换前后的工作区。不要重新关联旧账号。
           6. 备份新版数据时请保留完整的 %APPDATA%\QingyunEmployees 目录。
 
@@ -482,24 +484,24 @@ jobs:
           $readme = $readme.Replace('__BUILD_SHA__', $env:GITHUB_SHA)
           $readme += [Environment]::NewLine + $exeHash + '  ' + $exeName + [Environment]::NewLine
           Set-Content -LiteralPath (Join-Path $stageRoot 'README_FIRST.txt') -Value $readme -Encoding utf8
-          $zip = Join-Path (Get-Location) 'QingyunTranslator-H2I56-Windows-x64-UnifiedUI-TEST.zip'
+          $zip = Join-Path (Get-Location) 'QingyunTranslator-H2I57-Windows-x64-UnifiedUI-TEST.zip'
           if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
           Compress-Archive -Path $stageRoot -DestinationPath $zip -CompressionLevel Optimal
           if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { throw 'H2I52_TEST_PACKAGE_ZIP_MISSING' }
           $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
-          $checksum = $zipHash + '  QingyunTranslator-H2I56-Windows-x64-UnifiedUI-TEST.zip'
-          $checksumPath = Join-Path (Get-Location) 'QingyunTranslator-H2I56-Windows-x64-UnifiedUI-TEST.zip.sha256'
+          $checksum = $zipHash + '  QingyunTranslator-H2I57-Windows-x64-UnifiedUI-TEST.zip'
+          $checksumPath = Join-Path (Get-Location) 'QingyunTranslator-H2I57-Windows-x64-UnifiedUI-TEST.zip.sha256'
           Set-Content -LiteralPath $checksumPath -Value $checksum -Encoding ascii
           Write-Host ('H2I52_TEST_PACKAGE_BYTES=' + (Get-Item -LiteralPath $zip).Length)
           Write-Host ('H2I52_TEST_PACKAGE_SHA256=' + $zipHash)
 
-      - name: Upload Windows H2I.56 Fix10 unified UI test package
+      - name: Upload Windows H2I.57 unified UI test package
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: QingyunTranslator-H2I56-Fix10-Windows-x64-UnifiedUI-TEST
+          name: QingyunTranslator-H2I57-Windows-x64-UnifiedUI-TEST
           path: |
-            signal-upstream/QingyunTranslator-H2I56-Windows-x64-UnifiedUI-TEST.zip
-            signal-upstream/QingyunTranslator-H2I56-Windows-x64-UnifiedUI-TEST.zip.sha256
+            signal-upstream/QingyunTranslator-H2I57-Windows-x64-UnifiedUI-TEST.zip
+            signal-upstream/QingyunTranslator-H2I57-Windows-x64-UnifiedUI-TEST.zip.sha256
           if-no-files-found: error
           retention-days: 14

@@ -2,7 +2,7 @@
 // Applied after earlier releases to the pinned Signal host, never to standalone Signal.
 exports.apply=patch=>patch('app/main.main.ts',[
   ["mainWindow.setTitle('青云翻译器 · 统一工作台 H2I.56');",
-   "mainWindow.setTitle('青云翻译器 · 统一工作台 H2I.56 Fix10');"],
+   "mainWindow.setTitle('青云翻译器 · 统一工作台 H2I.57');"],
   ['      window.setContentProtection(true);',
    '      if (window !== mainWindow || qingyunSignalAttached) { window.setContentProtection(true); }'],
   ['      window.setContentProtection(contentProtection);',
