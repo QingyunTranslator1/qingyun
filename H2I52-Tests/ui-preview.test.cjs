@@ -17,7 +17,7 @@ test('UI preview keeps live translation controls inside system settings only',()
   assert.match(settings,/id="theme-light"/);
   assert.match(settings,/id="theme-dark"/);
   assert.match(settings,/id="theme-system"/);
-  assert.match(html,/id="panel-footer"/);
+  assert.match(html,/class="panel-footer"/);
 });
 test('UI preview removes duplicate footer and rail settings while retaining top settings action',()=>{
   const html=fs.readFileSync(path.join(root,'H2I52-Workspace/index.html'),'utf8');
