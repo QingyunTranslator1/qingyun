@@ -1,7 +1,7 @@
 name: Qingyun H2I.56 Fix10 | Windows x64
 on:
   push:
-    branches: [h2i56]
+    branches: [h2i56, h2i56-ui-preview]
   workflow_dispatch:
 
 permissions:
