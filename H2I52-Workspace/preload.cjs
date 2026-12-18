@@ -7,6 +7,7 @@ const invoke = (name, ...args) =>
 
 contextBridge.exposeInMainWorld('qingyunWorkspace', Object.freeze({
   translation: request => ipcRenderer.invoke('qy53:settings',request),
+  onActivity: callback => { ipcRenderer.on('qy56:activity-changed',()=>callback()); },
   manageAccount: request => invoke('manage-account',request),
   checkAssociations: () => invoke('check-associations'),
   employee: () => invoke('employee'),

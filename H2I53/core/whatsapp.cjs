@@ -128,6 +128,7 @@ function create({locked,accounts,electron}) {
         sandbox:true,nodeIntegration:false,contextIsolation:true,webSecurity:true,
         preload:path.join(__dirname,'web-preload.cjs')}});
     const wc=view.webContents;
+    wc.setBackgroundThrottling?.(false);
     views.set(id,view);
     wc.once('destroyed',()=>{
       if(views.get(id)===view)views.delete(id);

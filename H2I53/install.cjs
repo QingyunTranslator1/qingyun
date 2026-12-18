@@ -18,17 +18,19 @@ function install(root) {
   const voice=fs.readFileSync(path.join(__dirname,'ui','voice.ts'),'utf8');
   const component=fs.readFileSync(path.join(__dirname,'ui','voice-signal.tsx'),'utf8');
   fs.appendFileSync(path.join(root,'ts','qy53.dom.tsx'),'\n'+voice+'\n'+component);
+  const waActivity=fs.readFileSync(path.join(__dirname,'ui','activity-web.js'),'utf8');
+  const signalActivity=fs.readFileSync(path.join(__dirname,'ui','activity-signal.ts'),'utf8');
   const webVoice=fs.readFileSync(path.join(__dirname,'ui','voice-web.js'),'utf8');
   fs.appendFileSync(path.join(root,'qingyun-shell','translate','web-preload.cjs'),
     "\nif(process.isMainFrame && location.origin==='https://web.whatsapp.com'){\n"+
-    require('node:module').stripTypeScriptTypes(voice)+'\n'+webVoice+'\n}\n');
+    require('node:module').stripTypeScriptTypes(voice)+'\n'+webVoice+'\n'+waActivity+'\n}\n');
   patch('app/main.main.ts',[
     ['统一工作台 H2I.52 Fix01','统一工作台 H2I.53'],
     ['function qingyunTrustedShell(',`const qy53 = (require(join(rootDir, 'qingyun-shell','translate','main.cjs')) as {
   install: (env: unknown, locked: () => boolean,
     shell: (event: Electron.IpcMainInvokeEvent) => boolean,
     active: () => {id:string;view:WebContentsView}|undefined, accounts:()=>unknown
-  ) => { notify: (contents:Electron.WebContents, off?:boolean) => void };
+  ) => { watchSignal:(id:string,contents:Electron.WebContents)=>void; notify: (contents:Electron.WebContents, off?:boolean) => void };
 }).install({ipcMain:ipc,app,safeStorage},()=>qy52Session.locked(),qingyunTrustedShell,()=>{
   const id=qingyunSignalAccountId;
   const view=qingyunSignalView;
@@ -44,11 +46,21 @@ function qingyunTrustedShell(`],
   ]);
   patch('ts/background.preload.ts',[
     ["import { ipcRenderer } from 'electron';",`import { ipcRenderer } from 'electron';
+import { getMe as qyOwnAccount, getAllConversationsUnreadStats as qyUnreadStats } from './state/selectors/conversations.dom.ts';
 import { qy53Connect, qy53State } from './qy53.dom.tsx';`],
     ['window.startApp = startApp;',`qy53Connect(req=>ipcRenderer.invoke('qy53:signal',req));
 ipcRenderer.on('qy53:state',(_event,s)=>qy53State(s));
 void ipcRenderer.invoke('qy53:signal',{action:'state'}).then(qy53State).catch(()=>undefined);
+${signalActivity}
 window.startApp = startApp;`]
+  ]);
+  // Forward the native message signal without the notification payload.
+  patch('ts/services/notifications.dom.ts',[
+    ['      const token = this._createToken({',`      if (type === NotificationType.Message) {
+        window.dispatchEvent(new Event('qy56-signal-message'));
+        return;
+      }
+      const token = this._createToken({`]
   ]);
   patch('ts/components/conversation/Message.dom.tsx',[
     ['      return renderAudioAttachment({','      const qyPlayer=renderAudioAttachment({'],

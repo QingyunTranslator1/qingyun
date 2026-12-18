@@ -63,7 +63,7 @@ export function Qy53Bubble({chat,id,direction,text}:Row) {
         const answer=await call(s,{chat,id,direction,text,retry:manual});
         if (disposed || state!==s || answer.skip) return;
         if (answer.text) {
-          if (answer.text!==text) setValue(answer.text);
+          if (answer.text!==text) setValue(answer.text.replace(/\r\n?/g,'\n').replace(/\n(?:[^\S\n]*\n)+/gu,'\n\n').trim());
         } else {
           setFailed(true);
           setValue(answer.uncertain?'未确认结果，重试可能计费':'翻译暂不可用');

@@ -126,6 +126,70 @@
     return result;
   }
 
+  let activity=new Map(),activityRequest=0;
+  const activityOf=(platform,id)=>activity.get(platform+'/'+id);
+  async function refreshActivity(){
+    const ticket=++activityRequest;
+    const result=await api.translation({action:'activity'});
+    if(ticket!==activityRequest||!result?.cards)return;
+    activity=new Map(result.cards.map(row=>[row.platform+'/'+row.id,row]));
+    render();
+  }
+  function markUnread(el){
+    const dot=node('span',undefined,'unread-dot');
+    dot.setAttribute('role','img');
+    dot.setAttribute('aria-label','有未读消息');
+    dot.title='有未读消息';
+    el.append(dot);
+  }
+  function editOwn(account,platform){
+    if(account.loginBlocked)return;
+    const panel=document.getElementById('own-profile');
+    const form=document.getElementById('own-form');
+    const info=document.getElementById('own-info');
+    const name=document.getElementById('own-name'),phone=document.getElementById('own-phone');
+    const image=document.getElementById('own-photo');
+    const manual=activityOf(platform.id,account.id)?.manual||{};
+    form.reset();
+    document.getElementById('own-title').textContent='本人资料 · '+account.label;
+    name.value=manual.displayName||'';
+    phone.value=manual.phoneNumber||'';
+    name.placeholder=account.displayName||'填写本人姓名';
+    phone.placeholder=account.phoneNumber||'含国家或地区代码';
+    info.textContent='';
+    let saving=false;
+    const save=async reset=>{
+      if(saving)return;
+      saving=true;
+      try{
+        const value=reset?{}:{displayName:name.value.trim(),phoneNumber:phone.value.trim(),avatarDataUrl:manual.avatarDataUrl};
+        if(!reset&&image.files[0]){
+          const file=image.files[0];
+          if(file.size>8388608||!['image/jpeg','image/png','image/webp'].includes(file.type)){
+            info.textContent='请选择 8 MB 以内的 JPG、PNG 或 WebP 图片。';return;
+          }
+          const picture=await createImageBitmap(file,{resizeWidth:128});
+          const canvas=document.createElement('canvas');
+          canvas.width=canvas.height=88;
+          const side=Math.min(picture.width,picture.height);
+          canvas.getContext('2d').drawImage(picture,(picture.width-side)/2,(picture.height-side)/2,side,side,0,0,88,88);
+          picture.close();
+          value.avatarDataUrl=canvas.toDataURL('image/jpeg',0.84);
+        }
+        if(!panel.open)return;
+        const answer=await api.translation({action:'editProfile',platform:platform.id,id:account.id,value});
+        if(answer?.ok){panel.close();await refreshActivity();}
+        else info.textContent='未保存，请检查号码格式和本机加密是否可用。';
+      }catch{info.textContent='未保存，请检查头像文件或稍后再试。';}
+      finally{saving=false;}
+    };
+    form.onsubmit=e=>{e.preventDefault();void save(false);};
+    panel.oncancel=e=>{if(saving)e.preventDefault();};
+    document.getElementById('own-reset').onclick=()=>void save(true);
+    document.getElementById('own-cancel').onclick=()=>{if(!saving)panel.close();};
+    panel.showModal();
+  }
+
   function renderPlatformNav() {
     const fragment = document.createDocumentFragment();
     for (const platform of state.platforms) {
@@ -135,6 +199,7 @@
       button.classList.toggle('active', platform.id === state.activePlatformId);
       const icon = node('span', platform.icon, 'rail-icon ' + (platform.iconClass || ''));
       const name = node('span', platform.name);
+      if([...activity.values()].some(row=>row.platform===platform.id&&row.unread))markUnread(icon);
       button.append(icon, name);
       button.addEventListener('click', () => perform('switchPlatform', platform.id));
       fragment.append(button);
@@ -269,7 +334,15 @@
     card.setAttribute('role', 'button');
 
     const identity = node('div', undefined, 'account-identity');
-    identity.append(avatarFor(account, platform));
+    const face=node('button',undefined,'own-avatar');
+    face.type='button';
+    face.disabled=Boolean(account.loginBlocked);
+    face.title='编辑本人资料';
+    face.setAttribute('aria-label','编辑本人资料 · '+account.label);
+    face.append(avatarFor(account,platform));
+    if(activityOf(platform.id,account.id)?.unread)markUnread(face);
+    face.onclick=event=>{event.stopPropagation();editOwn(account,platform);};
+    identity.append(face);
 
     const details = node('div', undefined, 'account-details');
     const displayName = account.displayName || account.label;
@@ -283,8 +356,12 @@
     };
     const secondary = account.phoneNumber ||
       account.secondaryLabel ||
-      (platform.id === 'whatsapp' ? 'WhatsApp 会话' : 'Signal 手机号同步中');
-    if (!account.loginBlocked) details.append(node('small', secondary, 'account-secondary'));
+      '点头像补充手机号';
+    if (!account.loginBlocked) {
+      const line=node('small',secondary,'account-secondary');
+      line.title=secondary;
+      details.append(line);
+    }
     if (hints[account.loginCheck]) {
       details.append(node('small',hints[account.loginCheck],account.loginBlocked?'account-warning':'account-check'));
     }
@@ -372,7 +449,7 @@
 
     document.getElementById('platform-title').textContent = platform.name;
     document.getElementById('platform-status').textContent = state.groupReadOnly
-      ? '分组文件读取异常，已暂停写入并保留原文件' : platform.id==='whatsapp'?'内嵌聊天 · 账号独立存储 · Fix07':platform.statusLabel;
+      ? '分组文件读取异常，已暂停写入并保留原文件' : platform.id==='whatsapp'?'内嵌聊天 · 账号独立存储 · Fix08':platform.statusLabel;
     document.getElementById('platform-mark').textContent = platform.icon || 'Q';
     document.getElementById('platform-mark').className =
       'platform-mark ' + (platform.iconClass || '');
@@ -393,8 +470,9 @@
       .trim().toLocaleLowerCase();
     const fragment = document.createDocumentFragment();
 
+    const cards=state.accounts.map(a=>a.loginBlocked?a:{...a,...activityOf(platform.id,a.id)?.profile});
     for (const group of state.groups) {
-      const members = state.accounts.filter(account => {
+      const members = cards.filter(account => {
         if (account.groupId !== group.id) return false;
         if (!search) return true;
         const searchable = [
@@ -412,6 +490,7 @@
       toggle.setAttribute('aria-expanded', String(expanded));
       toggle.append(node('span', expanded ? '⌄' : '›', 'group-chevron'));
       toggle.append(node('span', group.name, 'group-name'));
+      if(!expanded&&members.some(a=>activityOf(platform.id,a.id)?.unread))markUnread(toggle);
       toggle.append(node('span',
         members.length + ' ' + platform.itemTypePluralLabel,
         'group-count'));
@@ -534,6 +613,10 @@
   const byId=id=>document.getElementById(id);
   const settings=byId('qy-dialog'), engine=byId('qy-engine'), key=byId('qy-key');
   const quotaButton=byId('global-quota-refresh');
+  byId('test-notification').onclick=async()=>{
+    const result=await api.translation({action:'testNotification'}).catch(()=>null);
+    byId('notification-status').textContent=result?.ok?'已请求测试通知。没有弹出时，请检查 Windows 通知权限和勿扰模式。':'无法调用系统通知，账号未读红点仍可使用。';
+  };
   let version=-1,shared=false;
   for(const action of ['pull','push']){
     byId(action).onclick=async()=>{
@@ -722,6 +805,11 @@
     }
   });
 
+  if(api.onActivity){
+    const updateCards=()=>void refreshActivity().catch(()=>inform('账号状态更新失败。'));
+    api.onActivity(updateCards);
+    updateCards();
+  }
   if (typeof api.onAccountProfileUpdated === 'function') {
     api.onAccountProfileUpdated(() => refresh().catch(() =>
       inform('账号资料刷新失败。')));

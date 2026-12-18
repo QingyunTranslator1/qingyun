@@ -57,6 +57,7 @@ const qingyunSignalProfiles = qingyunProfileRegistry.list();`],
     await qyGuard.inspect(profile.id,activeSql);`],
     ["    const accountSession = viewContents.session;",`    const accountSession = viewContents.session;
     qyGuard.bind(profile,viewContents,activeSql);
+    qy53.watchSignal(profile.id,viewContents);
     viewContents.once('destroyed',()=>qyGuard.unbind(profile.id,viewContents));`],
     ['    await safeLoadURL(view, signalUrl);',`    await safeLoadURL(view, signalUrl);
     qyGuard.assertAllowed(profile.id);`],

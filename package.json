@@ -1,7 +1,7 @@
 {
   "name": "qingyun-translator-h2i56",
-  "version": "0.0.0-h2i.56.fix07",
+  "version": "0.0.0-h2i.56.fix08",
   "private": true,
-  "description": "青云翻译器 H2I.56 Fix07 双平台统一翻译测试版",
+  "description": "青云翻译器 H2I.56 Fix08 双平台统一翻译测试版",
   "scripts": {"test": "node H2I52-Build/offline-tests.cjs"}
 }

@@ -66,6 +66,21 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
     return wrap?.querySelector?.(selector)||row.querySelector(selector)||
       wrap?.querySelector?.('span[dir],div[dir]')||wrap;
   }
+  // Chromium innerText inserts two newlines between adjacent <p>s.
+  // Read Lexical blocks once, preserving explicit empty paragraphs.
+  const canonical=value=>value.replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ').replace(/[\u200b\ufeff]/g,'');
+  const compact=value=>canonical(value).replace(/\n(?:[^\S\n]*\n)+/gu,'\n\n').trim();
+  function draftText(box){
+    const blocks=Array.from(box.childNodes||[]);
+    if(!blocks.length||!blocks.every(n=>n.nodeName==='P'||n.nodeName==='DIV'))
+      return canonical(box.innerText||'');
+    function contents(n){
+      if(n.nodeType===3)return n.nodeValue;
+      if(n.nodeName==='BR')return n.nextSibling?'\n':'';
+      return Array.from(n.childNodes||[],contents).join('');
+    }
+    return canonical(blocks.map(contents).join('\n'));
+  }
   const readText=body=>(body?.innerText||body?.textContent||'').trim();
   function status(label){
     if(!document.body||!editor()){badge?.remove();badge=null;return;}
@@ -104,7 +119,7 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
         void scan();
       };
       el.append(button);
-    }else el.textContent=entry.result.text;
+    }else el.textContent=compact(entry.result.text);
     // Stay inside the message text column, before the timestamp.
     entry.el?.remove();
     body.after(el);
@@ -131,7 +146,7 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
         if(entry&&(entry.s!==s||entry.text!==text||entry.id!==id||entry.chat!==chat())){
           entry.el?.remove();seen.delete(body);entry=null;
         }
-        if(!text||text.length>4000||!/[a-z]/i.test(text))continue;
+        if(!text||text.length>12000||!/[a-z]/i.test(text))continue;
         const rect=body.getClientRects().length?body.getBoundingClientRect():row.getBoundingClientRect();
         if(rect.bottom<=0||rect.top>=innerHeight)continue;
         english++;
@@ -178,7 +193,8 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
     finally{scanning=false;}
   }
   setInterval(()=>{if(!state||!shown)void sync();else void scan();},1200);
-  document.addEventListener('input',()=>{if(!writing)version++;},true);
+  document.addEventListener('input',e=>{if(!writing&&e.isTrusted&&editor()?.contains(e.target))version++;},true);
+  let failedDraft,rejectedPaste;
   let writing=false;
   function edit(fn){
     writing=true;
@@ -190,20 +206,42 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
     if(panel&&!panel.contains(event.target))panel.remove();
   },true);
   const settle=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  function fallback(text){
+  function fallback(text,box,name,s){
     document.getElementById('qy55-copy')?.remove();
     const panel=document.createElement('div');
     panel.id='qy55-copy';
     panel.style.cssText='position:fixed;bottom:95px;right:24px;z-index:99999;background:#165946;color:white;padding:12px;border-radius:10px;width:min(380px,75vw)';
-    panel.textContent='未发送，请复制英文并替换原草稿。';
+    const previous=draftText(box);
+    rejectedPaste={box,name,previous,text,s};
+    panel.textContent='未发送，输入框内容不一致。可重新填入或复制下方全文。';
     const field=document.createElement('textarea');
     field.readOnly=true;
     field.value=text;
     field.style.cssText='display:block;width:100%;height:88px;background:white;color:#222;user-select:text';
+    const retry=document.createElement('button');
+    retry.type='button';
+    retry.textContent='重新填入全文';
+    retry.style.cssText='margin:8px 12px 0 0;padding:6px 12px;border-radius:14px;background:#c8ffec;color:#124d41';
+    retry.onclick=async event=>{
+      event.preventDefault();event.stopPropagation();
+      if(!event.isTrusted||job)return;
+      const at=version;
+      const valid=()=>state===s&&box===editor()&&chat()===name&&shown&&version===at&&document.hasFocus();
+      if(!valid()||draftText(box)!==previous){panel.remove();return note('草稿已变化，请核对后再操作。');}
+      job=true;
+      try{
+        if(await replaceDraft(box,previous,text,valid)){
+          rejectedPaste=undefined;
+          panel.remove();
+          note('英文已填入，请核对后手动发送。');
+        }else if(valid())fallback(text,box,name,s);
+      }catch{note('未写入，请手动复制完整译文。');}
+      finally{job=false;}
+    };
     const close=document.createElement('button');
     close.textContent='关闭';
     close.onclick=()=>panel.remove();
-    panel.append(field,close);
+    panel.append(field,retry,close);
     document.body.append(panel);
     field.select();
     setTimeout(()=>panel.remove(),30000);
@@ -218,7 +256,7 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
     };
     select();
     await settle();
-    if(!live()||box.innerText!==original)return false;
+    if(!live()||draftText(box)!==original)return false;
     const selection=getSelection();
     if(selection.anchorNode&&(!box.contains(selection.anchorNode)||!box.contains(selection.focusNode)))return false;
     if(typeof DataTransfer==='function'&&typeof ClipboardEvent==='function'){
@@ -227,12 +265,14 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
       edit(()=>box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true,composed:true})));
       await settle();
     }
-    if(live()&&box.innerText===original){
+    for(let n=0;n<5&&live()&&draftText(box)===original;n++)await settle();
+    if(live()&&draftText(box)===original){
       select();
       edit(()=>document.execCommand('insertText',false,english));
       await settle();
     }
-    return live()&&box.innerText.trim()===english.trim();
+    for(let n=0;n<8&&live()&&draftText(box).trim()!==english;n++)await settle();
+    return live()&&draftText(box).trim()===english;
   }
   async function intercept(e) {
     const box=editor();
@@ -240,40 +280,53 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
     if(e.type==='keydown') {
       if(e.key!=='Enter'||e.shiftKey||e.isComposing||!box.contains(e.target))return;
     } else if(!send()?.contains(e.target))return;
-    const text=box.innerText;
+    const text=draftText(box);
     const s=state;
+    if(job){e.preventDefault();e.stopImmediatePropagation();return;}
+    if(rejectedPaste?.box===box&&rejectedPaste.name===chat()&&rejectedPaste.previous===text&&
+       rejectedPaste.s===s&&!/\p{Script=Han}/u.test(text)){
+      e.preventDefault();e.stopImmediatePropagation();
+      return fallback(rejectedPaste.text,box,rejectedPaste.name,s);
+    }
+    rejectedPaste=undefined;
     if(!/\p{Script=Han}/u.test(text)||s?.engine==='off'||s?.rules?.draft===false)return;
     e.preventDefault();e.stopImmediatePropagation();
-    if(job)return;
     const name=chat(),at=version;
     if(!name)return note('无法确认当前聊天对象，未发送。');
     if(!s?.active){void sync();return note('正在同步翻译设置，请稍后重试。');}
-    if(text.length>4000||box.querySelector('img,[contenteditable=false]'))
+    if(text.length>12000)return note('草稿超过 12000 字符，请拆成两条发送。');
+    if(box.querySelector('img,[contenteditable=false]'))
       return note('当前仅支持普通文字，未发送。');
     job=true;
     try {
       const live=()=>state===s&&box===editor()&&chat()===name&&shown&&document.hasFocus();
       const req={revision:s.revision,generation:s.generation};
-      const draft={...req,action:'translate',direction:'draft',id:'draft',chat:name,text};
+      const retry=failedDraft?.name===name&&failedDraft.text===text&&failedDraft.s===s;
+      failedDraft=undefined;
+      const draft={...req,action:'translate',direction:'draft',id:'draft',chat:name,text:compact(text),retry};
       let result=await invoke(draft);
       for(let i=0;result.busy&&i<10&&live()&&version===at;i++){
         await new Promise(resolve=>setTimeout(resolve,200));
         if(live()&&version===at)result=await invoke(draft);
       }
       if(result.busy)return note('翻译服务忙，请稍后重试。');
-      if(result.uncertain)return note('翻译服务未返回结果，请检查密钥、网络和额度。');
+      if(result.uncertain){
+        if(result.duplicate&&live()&&version===at)failedDraft={s,name,text};
+        return note((result.reason||'翻译未返回结果，请稍后重试')+'。草稿未发送。');
+      }
       if(result.inactive||result.error){void sync();return note('翻译状态已变化，请重新发送。');}
-      if(!live()||version!==at||box.innerText!==text)return note('会话或草稿已变化，未发送。');
+      if(!live()||version!==at||draftText(box)!==text)return note('会话或草稿已变化，未发送。');
       if(!result.text||/\p{Script=Han}/u.test(result.text))return note('翻译未完成，未发送。');
+      result.text=compact(result.text);
       const valid=()=>live()&&version===at;
       let written=false;
       try{written=await replaceDraft(box,text,result.text,valid);}catch{}
       if(!valid())return note('会话或草稿已变化，未发送。');
-      if(!written)return fallback(result.text);
+      if(!written)return fallback(result.text,box,name,s);
       if(s.rules.preview)return note('英文已填入，请核对后再次发送。');
       const ready=version;
       const answer=await invoke({...req,action:'confirm'});
-      if(!answer.ok||!live()||version!==ready||box.innerText.trim()!==result.text.trim())
+      if(!answer.ok||!live()||version!==ready||draftText(box).trim()!==result.text)
         return note('请核对当前会话和草稿，未自动发送。');
       const button=send();
       if(!button||button.disabled||button.getAttribute('aria-disabled')==='true')
