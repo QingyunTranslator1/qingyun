@@ -1,8 +1,16 @@
 'use strict';
 // Applied after earlier releases to the pinned Signal host, never to standalone Signal.
 exports.apply=patch=>patch('app/main.main.ts',[
+  ['  mainWindow = qingyunCreateHostWindow({\n    ...windowOptions,',
+   `  mainWindow = qingyunCreateHostWindow({
+    ...windowOptions,
+    ...(process.platform === 'win32' ? {
+      titleBarStyle: 'hidden' as const,
+      titleBarOverlay: { color: '#00000000', symbolColor: '#788596', height: 48 },
+      autoHideMenuBar: true,
+    } : {}),`],
   ["mainWindow.setTitle('青云翻译器 · 统一工作台 H2I.56');",
-   "mainWindow.setTitle('青云翻译器 · 统一工作台 H2I.57');"],
+   "mainWindow.setTitle('青云翻译器 · 统一工作台 H2I.57');\n  if (process.platform === 'win32') { mainWindow.setAutoHideMenuBar(true); mainWindow.setMenuBarVisibility(false); }"],
   ['      window.setContentProtection(true);',
    '      if (window !== mainWindow || qingyunSignalAttached) { window.setContentProtection(true); }'],
   ['      window.setContentProtection(contentProtection);',

@@ -447,3 +447,12 @@ button:focus-visible {outline:2px solid var(--accent);outline-offset:1px}
 .search-icon {--glyph:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M17%2010a7%207%200%201%201-14%200%207%207%200%201%201%2014%200M15%2015l6%206%22/%3E%3C/svg%3E")}
 .rail-item[data-platform="whatsapp"] .rail-icon {background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%2319b962%22%20d%3D%22M2%2022l1.5-5A10%2010%200%201%201%207%2020.7Z%22/%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M8%206.5q-3%202%200%206.3t7%204.3q3-.5%202.5-3l-3-1.5-1.5%201.6q-3-1.5-3.5-3.6l1.1-1.5-1.3-2.7Z%22/%3E%3C/svg%3E") center/contain no-repeat}
 .rail-item[data-platform="signal"] .rail-icon {background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2212%22%20fill%3D%22%233678ef%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%20fill%3D%22none%22%20stroke%3D%22white%22%20stroke-dasharray%3D%221.6%201%22/%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M5%2019l1-4a7%207%200%201%201%203%203Z%22/%3E%3C/svg%3E") center/contain no-repeat}
+
+/* Reserve the Windows caption buttons inside the existing 48px brand row. */
+.topbar {
+  -webkit-app-region: drag;
+  user-select: none;
+  padding-right: clamp(158px, calc(100% - env(titlebar-area-width, 100%) + 12px), 220px);
+}
+.topbar .employee-bar,.topbar button { -webkit-app-region: no-drag; }
+.topbar .employee-bar { padding-right:12px; border-right:1px solid #8593a64d; }
