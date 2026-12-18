@@ -281,7 +281,7 @@ jobs:
           pnpm exec electron-builder --config ./h2i52-pilot-builder.cjs --win --x64 --dir --publish never
           if ($LASTEXITCODE -ne 0) { throw 'H2I52_UNSIGNED_UNIFIED_UI_PILOT_PACKAGING_FAILED' }
           $dir = Join-Path (Get-Location) 'qingyun-h2i56-unified-ui-output/win-unpacked'
-          Rename-Item -LiteralPath (Join-Path $dir 'QingyunTranslator-H2I56-UnifiedUI.exe') -NewName 'QingyunTranslator-H2I57-UnifiedUI.exe' -ErrorAction Stop
+          Rename-Item -LiteralPath (Join-Path (Get-Location) 'qingyun-h2i56-unified-ui-output/win-unpacked/QingyunTranslator-H2I56-UnifiedUI.exe') -NewName 'QingyunTranslator-H2I57-UnifiedUI.exe' -ErrorAction Stop
           $exe = Join-Path $dir 'QingyunTranslator-H2I57-UnifiedUI.exe'
           if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'H2I52_EXPECTED_UNIFIED_UI_EXE_NOT_FOUND' }
           if (-not (Test-Path -LiteralPath (Join-Path $dir 'resources/app.asar') -PathType Leaf)) {
