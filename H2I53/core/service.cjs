@@ -39,7 +39,7 @@ function createJournal(directory, storage) {
   return {read,write};
 }
 
-function createService({directory,storage,platform=process.platform,fetcher=globalThis.fetch,locked,accounts=()=>[],changed}) {
+function createService({directory,storage,platform=process.platform,fetcher=globalThis.fetch,locked,accounts=()=>[],legacyLookup=()=>null,changed}) {
   const cloud=globalThis.qy56Cloud;
   const journal = createJournal(path.join(directory,'records'),storage);
   let keys, profile, engine = cloud?'deepl':'off', generation = 0, setup = 0;
@@ -128,6 +128,7 @@ function createService({directory,storage,platform=process.platform,fetcher=glob
         if(previous==='')result='';
       }
     }
+    if(shared&&!result)result=legacyLookup(text)||result;
     if (!result) {
       let task=pending.get(key);
       if (!task) {
@@ -139,9 +140,20 @@ function createService({directory,storage,platform=process.platform,fetcher=glob
         if (pending.size>=2) return {busy:true};
         journal.write(key,'');
         task=(async()=>{
-          const value=engine==='deepl'
-            ?(cloud?await cloud.translate(text,from,to):await deep.translateDeepL(text,profile,from,to,fetcher))
-            :await google.translateGoogle(text,profile,outgoing?'zh-CN':'auto',outgoing?'en':'zh-CN',fetcher);
+          let value;
+          if(engine==='deepl'&&cloud){
+            try{value=await cloud.translate(text,from,to)}
+            catch(error){
+              // The shared gateway has no result store. For English messages only,
+              // request a metered EN -> ZH translation after a definitive duplicate.
+              // Never retry timeouts, quota refusals or uncertain provider responses.
+              if(error?.code!=='ALREADY_PAID_CONTENT'||!live()||(!shared&&!req.voice)||
+                 outgoing||!/[a-z]/i.test(text)||/[\p{Script=Han}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Myanmar}]/u.test(text))throw error;
+              value=await cloud.translate(text,'en','zh');
+            }
+          }else if(engine==='deepl')value=await deep.translateDeepL(text,profile,from,to,fetcher);
+          else value=await google.translateGoogle(text,profile,outgoing?'zh-CN':'auto',outgoing?'en':'zh-CN',fetcher);
+          if(typeof value!=='string'||!value.trim())throw Error('empty translation');
           journal.write(key,value);
           return value;
         })();
@@ -152,7 +164,7 @@ function createService({directory,storage,platform=process.platform,fetcher=glob
       try { result=await task; } catch (err) {
         if(history){
           const messages=new Map([
-            ['ALREADY_PAID_CONTENT','共享网关拒绝重复翻译，请联系网关管理员'],
+            ['ALREADY_PAID_CONTENT','网关未返回历史译文'],
             ['PLATFORM_PAUSED_OR_LIMIT','共享额度不足或已暂停'],
             ['UNAUTHORIZED','登录已过期，请重新登录'],
             ['DUPLICATE_REQUEST','云端拦截了重复请求'],

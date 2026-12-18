@@ -372,7 +372,7 @@
 
     document.getElementById('platform-title').textContent = platform.name;
     document.getElementById('platform-status').textContent = state.groupReadOnly
-      ? '分组文件读取异常，已暂停写入并保留原文件' : platform.id==='whatsapp'?'内嵌聊天 · 账号独立存储 · Fix05':platform.statusLabel;
+      ? '分组文件读取异常，已暂停写入并保留原文件' : platform.id==='whatsapp'?'内嵌聊天 · 账号独立存储 · Fix06':platform.statusLabel;
     document.getElementById('platform-mark').textContent = platform.icon || 'Q';
     document.getElementById('platform-mark').className =
       'platform-mark ' + (platform.iconClass || '');
@@ -631,7 +631,7 @@
       if(!result?.mode)throw Error();
       voiceMode.value=result.mode;
       voiceMode.onchange();
-      byId('voiceInfo').textContent=save?'语音设置已保存。':'点击语音消息下方的翻译即可使用。';
+      byId('voiceInfo').textContent=result.bundled?'本机 Whisper 已就绪 · 无需启动服务':result.mode==='online'?'已选在线识别':'未找到内置引擎，使用本机 Whisper 服务。';
     }catch{byId('voiceInfo').textContent='请检查语音密钥和在线识别授权。'}
     finally{byId('voiceKey').value='';byId('voiceConsent').checked=false;byId('voiceSave').disabled=voiceMode.disabled=false}
   }

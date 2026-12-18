@@ -30,7 +30,7 @@ test('Fix05 server refusal is not resubmitted on each scan',async t=>{
  t.after(()=>delete globalThis.qy56Cloud);
  const s=createService({directory:dir(t),storage,locked:()=>false});
  for(let i=0;i<5;i++)assert.match((await s.translate('wa/1',{text:'Test',direction:'incoming',chat:'a',id:'x',generation:0},()=>true)).reason,/网关/);
- assert.equal(calls,1);
+ assert.equal(calls,2); // One auto request and one explicitly English translation, never five scans.
 });
 test('Fix05 online audio is opt-in, key private and voice results scoped to owner and message',async t=>{
  const service=require('../H2I53/core/voice.cjs').create(dir(t),storage);

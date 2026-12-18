@@ -1,4 +1,4 @@
-name: Qingyun H2I.56 Fix05 | Windows x64
+name: Qingyun H2I.56 Fix06 | Windows x64
 on:
   push:
     branches: [h2i56]
@@ -10,7 +10,7 @@ permissions:
 jobs:
   windows-original-signal-host:
     runs-on: windows-2025
-    timeout-minutes: 75
+    timeout-minutes: 95
     env:
       CI: 'true'
       SIGNAL_ENV: production
@@ -150,7 +150,7 @@ jobs:
           echo 'H2I50_WHATSAPP_V089_STABLE_SOURCE_UNCHANGED=true'
           echo 'H2I50_SIGNAL_PROFILE_NAME_PHONE_AND_AVATAR_SYNC_ENABLED=true'
 
-      - name: Verify H2I.56 Fix05 offline regressions and install workspace
+      - name: Verify H2I.56 Fix06 offline regressions and install workspace
         shell: bash
         run: |
           set -euo pipefail
@@ -242,7 +242,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm exec install-electron
 
-      - name: Generate, typecheck, and build the H2I.56 Fix05 unified control-center renderer
+      - name: Generate, typecheck, and build the H2I.56 Fix06 unified control-center renderer
         working-directory: signal-upstream
         shell: bash
         timeout-minutes: 18
@@ -269,7 +269,7 @@ jobs:
           test -s h2i52-pilot-builder.cjs
           echo 'H2I52_PINNED_SIGNAL_AND_UNIFIED_CONTROL_CENTER_COMPILED=true'
 
-      - name: Package unsigned unpacked Windows x64 H2I.56 Fix05 unified control-center pilot
+      - name: Package unsigned unpacked Windows x64 H2I.56 Fix06 unified control-center pilot
         working-directory: signal-upstream
         shell: pwsh
         timeout-minutes: 18
@@ -304,7 +304,7 @@ jobs:
           Write-Host 'H2I49_QINGYUN_WINDOWS_EXECUTABLE_RESOURCES_EMBEDDED=true'
           Write-Host 'H2I52_UNSIGNED_WINDOWS_UNIFIED_UI_PILOT_PACKAGED=true'
 
-      - name: Smoke H2I.56 Fix05 host and four isolated original Signal accounts with network blocked
+      - name: Smoke H2I.56 Fix06 host and four isolated original Signal accounts with network blocked
         working-directory: signal-upstream
         shell: pwsh
         timeout-minutes: 12
@@ -392,7 +392,14 @@ jobs:
             if (-not $p.HasExited) { & taskkill.exe /PID $p.Id /T /F | Out-Null }
           }
 
-      - name: Create portable Windows H2I.56 Fix05 unified UI test ZIP and SHA-256
+      - name: Build pinned Whisper and verify speech through the app adapter
+        shell: pwsh
+        timeout-minutes: 24
+        run: |
+          $out = Join-Path $env:GITHUB_WORKSPACE 'signal-upstream/qingyun-h2i56-unified-ui-output/win-unpacked/resources'
+          & ./qingyun-lab/H2I52-Build/prepare-whisper.ps1 -ProjectRoot $out
+
+      - name: Create portable Windows H2I.56 Fix06 unified UI test ZIP and SHA-256
         if: success()
         working-directory: signal-upstream
         shell: pwsh
@@ -410,13 +417,16 @@ jobs:
           Copy-Item -Path (Join-Path $buildDir '*') -Destination $stageRoot -Recurse -Force
           $stagedExe = Join-Path $stageRoot $exeName
           if (-not (Test-Path -LiteralPath (Join-Path $stageRoot 'resources/app.asar') -PathType Leaf)) { throw 'H2I52_TEST_PACKAGE_RESOURCES_MISSING' }
+          foreach ($file in @('whisper-cli.exe','ggml-base.bin','INSTALL-VERIFIED.json')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $stageRoot "resources/voice-engine/$file") -PathType Leaf)) { throw "Missing voice engine file $file" }
+          }
           $exeHash = (Get-FileHash -LiteralPath $stagedExe -Algorithm SHA256).Hash
           $readme = @'
-          青云翻译器 H2I.56 Fix05 Windows x64 统一控制中心测试包
+          青云翻译器 H2I.56 Fix06 Windows x64 统一控制中心测试包
 
           类型：未签名、免安装、ZIP 解压运行
           程序：QingyunTranslator-H2I56-UnifiedUI.exe
-          构建来源：GitHub Actions H2I.56 Fix05 unified WhatsApp and Signal UI workflow
+          构建来源：GitHub Actions H2I.56 Fix06 unified WhatsApp and Signal UI workflow
           源码提交：__BUILD_SHA__
 
           重要：这是内部测试包，不是正式员工发布版。
@@ -427,7 +437,7 @@ jobs:
           - 使用右上角“退出登录”切换员工。关闭主窗口可能仅最小化到托盘。
           - 检查同一员工重新登录后的分组、账号与历史。不同员工不可见彼此账号。
 
-          H2I.56 Fix05 界面：
+          H2I.56 Fix06 界面：
           操作前完全退出并复制备份 %APPDATA%\QingyunEmployees。重新登录或删除会升级账号索引，旧版无法读取新格式。
           停止全部 Signal 账号后点击卡片 ⋮。重新登录保留原目录，点击启动获取二维码。删除移入本机回收站，不解除手机关联。
           - 品牌栏 48px，全局 DeepL 额度工具栏 42px。
@@ -441,7 +451,7 @@ jobs:
 
           WhatsApp 适配边界：
           - 双击账号卡片进入会话。缺失的译文会重新请求，可能再次消耗额度。
-          - 在 WhatsApp 和 Signal 语音下方点翻译。系统设置可选本机 Whisper 或在线识别，在线识别需独立 OpenAI API 密钥。
+          - 在 WhatsApp 和 Signal 语音下方点翻译。内置本机 Whisper，无需启动端口。可选的在线识别需独立 OpenAI API 密钥。
           - WhatsApp v0.8.9 稳定版源代码、翻译引擎、消息历史、发送逻辑、DeepL 共享额度账本和用户名管理未被修改。
           - 网页结构变更可能影响翻译，请先在测试会话确认发送语言。
 
@@ -482,11 +492,11 @@ jobs:
           Write-Host ('H2I52_TEST_PACKAGE_BYTES=' + (Get-Item -LiteralPath $zip).Length)
           Write-Host ('H2I52_TEST_PACKAGE_SHA256=' + $zipHash)
 
-      - name: Upload Windows H2I.56 Fix05 unified UI test package
+      - name: Upload Windows H2I.56 Fix06 unified UI test package
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: QingyunTranslator-H2I56-Fix05-Windows-x64-UnifiedUI-TEST
+          name: QingyunTranslator-H2I56-Fix06-Windows-x64-UnifiedUI-TEST
           path: |
             signal-upstream/QingyunTranslator-H2I56-Windows-x64-UnifiedUI-TEST.zip
             signal-upstream/QingyunTranslator-H2I56-Windows-x64-UnifiedUI-TEST.zip.sha256

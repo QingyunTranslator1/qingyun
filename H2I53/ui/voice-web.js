@@ -64,11 +64,30 @@ function attachVoice(row,id){
   const bubble=row.querySelector('[data-testid="msg-container"]')||row.querySelector('.message-in,.message-out')||row;
   const box=document.createElement('div');
   box.dataset.qyVoice='1';
-  box.style.cssText='display:block;clear:both;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 sans-serif;padding:5px 8px;user-select:text;color:inherit';
+  box.style.cssText='display:block;clear:both;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 sans-serif;padding:4px 5px 6px;user-select:text;color:inherit';
   const button=document.createElement('button'),label=document.createElement('div');
   label.setAttribute('role','status');
-  button.type='button';button.textContent='翻译';
-  button.style.cssText='cursor:pointer;background:transparent;color:inherit;border:0;padding:2px 5px;text-decoration:underline;font:13px sans-serif';
+  button.type='button';
+  button.setAttribute('aria-label','翻译语音');
+  button.style.cssText='cursor:pointer;background:#086956;color:#f2fffb;border:1px solid #54bfa866;border-radius:20px;padding:4px 12px;display:inline-flex;gap:7px;align-items:center;min-height:28px;font:600 12px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;box-shadow:0 1px 3px #0002;transition:background .15s';
+  const wave=document.createElement('span'),caption=document.createElement('span');
+  wave.setAttribute('aria-hidden','true');
+  wave.style.cssText='display:inline-flex;align-items:center;gap:2px;height:15px';
+  for(const height of [5,10,15,9,5]){
+    const bar=document.createElement('span');
+    bar.style.cssText='width:2px;border-radius:2px;background:#a4f2d8;height:'+height+'px';
+    wave.append(bar);
+  }
+  caption.textContent='翻译';
+  button.append(wave,caption);
+  button.onmouseenter=()=>{if(!button.disabled)button.style.background='#087c66'};
+  button.onmouseleave=()=>{button.style.background='#086956'};
+  label.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif';
+  function working(on){
+    button.disabled=on;
+    button.style.cursor=on?'progress':'pointer';
+    button.style.opacity=on?'0.8':'1';
+  }
   box.append(button,label);
   bubble.append(box);
   voiceRows.set(row,{id,box});
@@ -77,6 +96,9 @@ function attachVoice(row,id){
     if(!live()||!r?.text)return;
     label.textContent=r.text;
     button.hidden=!r.error;
+    button.style.display=r.error?'inline-flex':'none';
+    label.style.cssText+=r.error?';font-size:12px;opacity:.85;margin-top:4px':';border-top:1px solid #85999155;padding-top:5px;margin-top:2px';
+    caption.textContent=r.error?'重试':'翻译';
   };
   const send=async(action,audio)=>{
     const s=await voiceIPC({action:'state'});
@@ -84,21 +106,21 @@ function attachVoice(row,id){
     return voiceIPC({action,id,audio,revision:s.revision,generation:s.generation});
   };
   const task=activeVoice.get(id);
-  if(task)button.disabled=true;
-  void (task||send('voiceRead')).then(r=>{if(task||!button.disabled)display(r)}).catch(()=>{}).finally(()=>{if(task)button.disabled=false});
+  if(task){working(true);caption.textContent='翻译中…'}
+  void (task||send('voiceRead')).then(r=>{if(task||!button.disabled)display(r)}).catch(()=>{}).finally(()=>{if(task)working(false)});
   button.onclick=async e=>{
     e.preventDefault();e.stopPropagation();
     if(!e.isTrusted||!live()||button.disabled)return;
     if(acquiring){label.textContent='请等待上一条语音加载完成';return}
-    button.disabled=true;
-    label.textContent='正在加载语音…';
+    working(true);
+    caption.textContent='加载中…';label.textContent='';
     const translate=async()=>{
       acquiring=true;
       let src;
       try{src=await voiceSource(row,id)}
       finally{acquiring=false}
       if(!src||!live())throw Error('unavailable');
-      label.textContent='正在识别并翻译…';
+      caption.textContent='翻译中…';
       const audio=await qyVoiceBytes(src);
       if(!live())return {};
       return send('voice',audio);
@@ -108,7 +130,7 @@ function attachVoice(row,id){
     try{
       const r=await job;
       display(r?.text?r:{error:true,text:'翻译未完成，请重试'});
-    }finally{activeVoice.delete(id);button.disabled=false}
+    }finally{activeVoice.delete(id);working(false)}
   };
 }
 function scanVoices(){

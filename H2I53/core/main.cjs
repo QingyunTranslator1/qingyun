@@ -9,6 +9,7 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
   const voice=require('./voice.cjs').create(path.join(app.getPath('appData'),'qy53','voice'),safeStorage);
   const service=createService({
     directory:path.join(app.getPath('appData'),'qy53'),
+    legacyLookup:require('./legacy-wa.cjs').legacyReader(app.getPath('appData'),safeStorage),
     storage:safeStorage,locked,accounts,changed:()=>notify(active()?.view.webContents)
   });
   function state(platform='signal',id=active()?.id) {

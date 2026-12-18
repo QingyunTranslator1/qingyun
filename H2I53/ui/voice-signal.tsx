@@ -19,7 +19,7 @@ export function QyVoice({id,src,prepare}:{id:string;src:string|undefined;prepare
   },[s,id]);
   async function translate(url:string){
     setBusy(true);
-    setValue('正在识别并翻译…');
+    setValue('');
     try{
       const audio=await qyVoiceBytes(url);
       if(!mounted.current||s!==state)return;
@@ -39,13 +39,18 @@ export function QyVoice({id,src,prepare}:{id:string;src:string|undefined;prepare
   },[waiting,src,s,done]);
   if(!enabled(s))return null;
   return <div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontSize:14,padding:'5px 0'}}>
-    {!done&&<button type="button" style={{background:'transparent',color:'inherit',border:0,textDecoration:'underline',cursor:'pointer'}}
+    {!done&&<button type="button" aria-label="翻译语音" style={{background:'#12665c',color:'#f2fffb',border:'1px solid #54bfa866',borderRadius:20,display:'inline-flex',alignItems:'center',gap:7,padding:'4px 12px',minHeight:28,fontSize:12,fontWeight:600,cursor:busy||waiting?'progress':'pointer',opacity:busy||waiting?0.8:1}}
       disabled={busy||waiting} onClick={e=>{
         e.preventDefault();e.stopPropagation();
         if(!e.isTrusted||busy||waiting)return;
         if(src){void translate(src);return}
-        setValue('正在加载语音…');setWaiting(true);prepare();
-      }}>翻译</button>}
-    <div role="status">{value}</div>
+        setValue('');setWaiting(true);prepare();
+      }}>
+      <svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true">
+        <path d="M1 6v4 M5 3v10 M9 1v14 M13 4v8 M17 6v4" stroke="#a4f2d8" strokeWidth="2" strokeLinecap="round"/>
+      </svg>
+      {waiting?'加载中…':busy?'翻译中…':value?'重试':'翻译'}
+    </button>}
+    <div role="status" style={{fontSize:done?14:12,marginTop:value?4:0,opacity:done?1:0.85}}>{value}</div>
   </div>;
 }

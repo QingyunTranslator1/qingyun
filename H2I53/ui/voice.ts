@@ -1,4 +1,4 @@
-// PCM conversion is shared by both isolated renderers. Audio never goes to disk here.
+// PCM conversion is shared by both isolated renderers. The renderer sends PCM directly to the main process.
 async function qyVoiceBytes(src:string):Promise<Uint8Array>{
   if(!/^(blob:|attachment:|data:audio\/)/.test(src))throw Error('source');
   const response=await fetch(src,{redirect:'error'});

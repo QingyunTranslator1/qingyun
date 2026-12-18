@@ -78,9 +78,9 @@ if(process.isMainFrame && location.origin==='https://web.whatsapp.com') {
     if(entry.result.uncertain){
       const button=document.createElement('button');
       button.type='button';
-      button.style.cssText='color:inherit;font-size:12px;text-decoration:underline;cursor:pointer';
+      button.style.cssText='background:#086956;color:white;border:1px solid #54bfa866;border-radius:15px;padding:4px 10px;font-size:12px;cursor:pointer';
       const reason=entry.result.reason||'翻译未完成';
-      button.textContent=reason+' · 重试';
+      button.textContent=reason+'  ·  重试';
       button.onclick=e=>{
         e.preventDefault();e.stopPropagation();
         if(!e.isTrusted||seen.get(body)!==entry||entry.s!==state||!shown||readText(body)!==entry.text||chat()!==entry.chat)return;
