@@ -18,7 +18,10 @@ function validPassword(password){return typeof password==='string'&&password.len
 function validDisplayName(name){
   if(typeof name!=='string')return false;
   const trimmed=name.trim();
-  return trimmed.length<=64&&/^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,31}$/u.test(trimmed);
+  return trimmed.length<=128&&trimmed.isWellFormed()&&
+    !/[@\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(trimmed)&&
+    /[\p{L}\p{N}\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(trimmed)&&
+    Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(trimmed)).length<=32;
 }
 function readFirebaseConfig(root){
   const filename=path.join(root,'firebase-config.json');
@@ -70,7 +73,7 @@ function createFirebaseAuth({apiKey,fetchImpl=globalThis.fetch,timeoutMs=12000})
   async function register(email,password,displayName=''){
     if(!validEmail(email))throw Error('请输入有效的邮箱地址。');
     if(!validPassword(password))throw Error('密码至少 6 位、最多 128 位。');
-    if(displayName!==''&&!validDisplayName(displayName))throw Error('用户名需要 1–32 个汉字、字母、数字或常用分隔符。');
+    if(displayName!==''&&!validDisplayName(displayName))throw Error('用户名需为 1–32 个字符，支持汉字、字母、数字和表情，请勿填写邮箱。');
     const result=await request('signUp',{email:email.trim().toLowerCase(),password,returnSecureToken:true});
     let profileSaved=!displayName,token=result.idToken;
     if(displayName){
@@ -88,7 +91,7 @@ function createFirebaseAuth({apiKey,fetchImpl=globalThis.fetch,timeoutMs=12000})
     return displayName?{email:result.email||email,mailSent,profileSaved}: {email:result.email||email,mailSent};
   }
   async function updateProfile(idToken,displayName){
-    if(!validDisplayName(displayName))throw Error('用户名需要 1–32 个汉字、字母、数字或常用分隔符。');
+    if(!validDisplayName(displayName))throw Error('用户名需为 1–32 个字符，支持汉字、字母、数字和表情，请勿填写邮箱。');
     if(typeof idToken!=='string'||!idToken)throw Error('请先登录云端账号。');
     const r=await request('update',{idToken,displayName:displayName.trim(),returnSecureToken:true});
     if(typeof r.localId!=='string'||!r.localId)throw Error('更新资料身份验证失败。');

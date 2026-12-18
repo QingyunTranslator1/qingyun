@@ -5,7 +5,7 @@ const {createJournal}=require('./service.cjs');
 function cleanProfile(input){
   const clean={};
   const name=input?.displayName,phone=input?.phoneNumber,picture=input?.avatarDataUrl;
-  if(typeof name==='string'&&name.trim()&&name.length<=80&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(name))
+  if(typeof name==='string'&&name.trim()&&name.length<=128&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(name))
     clean.displayName=name.trim();
   if(typeof phone==='string'&&/^\+?[\d ().-]{5,30}$/.test(phone)&&/^[0-9]{5,15}$/.test(phone.replace(/\D/g,'')))
     clean.phoneNumber=phone.trim();
@@ -66,7 +66,7 @@ function createActivity({directory,storage,locked,accounts,changed,alert,now=Dat
     const count=data?.unread;
     const known=Number.isSafeInteger(count)&&count>=0&&count<=10000000;
     const was=c.unread;
-    const fresh=data?.fresh===true||(known&&was!==undefined&&count>was);
+    const fresh=data?.fresh===true||(platform==='whatsapp'&&known&&was!==undefined&&count>was);
     if(known)c.unread=data.signedOut?undefined:count;
     let dirty=known&&was!==count;
     if(data?.profile||data?.signedOut){
@@ -89,7 +89,7 @@ function createActivity({directory,storage,locked,accounts,changed,alert,now=Dat
 // Portable Windows builds have no installer to register a toast shortcut.
 function registerWindows(app,shell,roaming,exe){
   const fs=require('node:fs'),path=require('node:path');
-  const appUserModelId='com.qingyun.translator';
+  const appUserModelId='com.qingyun.translator.desktop';
   const toastActivatorClsid='e84ec46d-8c23-42f1-9ea3-f126f3cf958b';
   app.setAppUserModelId(appUserModelId);
   const menu=path.join(roaming,'Microsoft','Windows','Start Menu','Programs');
@@ -98,9 +98,9 @@ function registerWindows(app,shell,roaming,exe){
   const existing=fs.existsSync(file);
   if(existing){
     const link=shell.readShortcutLink(file);
-    if(link.appUserModelId!==appUserModelId||link.toastActivatorClsid?.toLowerCase().replace(/[{}]/g,'')!==toastActivatorClsid)
+    if(![appUserModelId,'com.qingyun.translator'].includes(link.appUserModelId)||link.toastActivatorClsid?.toLowerCase().replace(/[{}]/g,'')!==toastActivatorClsid)
       return false;
-    if(link.target===exe)return true;
+    if(link.target===exe&&link.appUserModelId===appUserModelId)return true;
   }
   return shell.writeShortcutLink(file,existing?'replace':'create',{
     appUserModelId,toastActivatorClsid,target:exe,cwd:path.dirname(exe),description:'青云翻译器'

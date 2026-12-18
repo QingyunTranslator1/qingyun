@@ -6,6 +6,7 @@ async function setup(){
   const local=mode==='local',name=el('name'),pw=el('password'),msg=el('message');
   const submit=el('submit'),account=el('account'),remember=el('remember'),auto=el('auto');
   let saved=!local&&api.saved?await api.saved():{};
+  const username=el('username');
   let action='login';
   name.value=saved.email||'';
   account.checked=true;
@@ -36,6 +37,10 @@ async function setup(){
     el('title').textContent=changing?'修改密码':create?(local?'创建本机测试账号':'注册青云账号'):local?'本机登录':'员工登录';
     el('help').textContent=changing?'验证当前密码后设置新密码。':create?(local?'账号至少 3 个字符，密码至少 10 位。':'请填写新邮箱并设置密码，注册后会发送验证邮件。'):local?'仅在本机使用。':'使用已验证的邮箱登录。首次使用请点击注册。';
     el('newFields').hidden=!changing;
+    el('usernameFields').hidden=local||changing;
+    el('usernameHint').textContent=create?'1–32 个字符，可用表情':'选填，填写可设置或修改显示名';
+    username.required=create&&!local;
+    username.value='';
     el('choices').hidden=local||changing||create;
     el('badge').textContent=local?'本机测试 · 数据独立':create?'新账号':'员工工作区';
     el('label').textContent=local?'本机账号':create?'注册邮箱':'员工邮箱';
@@ -104,7 +109,7 @@ async function setup(){
   account.onchange=()=>{if(!account.checked){remember.checked=auto.checked=false;void forget()}};
   remember.onchange=()=>{if(remember.checked)account.checked=true;else{auto.checked=false;void forget()}refresh()};
   auto.onchange=()=>{if(auto.checked)remember.checked=account.checked=true;else if(saved.auto)void forget();refresh()};
-  name.oninput=()=>{if(name.value.trim().toLowerCase()!==saved.email){remember.checked=auto.checked=false}refresh()};
+  name.oninput=()=>{username.value='';if(name.value.trim().toLowerCase()!==saved.email){remember.checked=auto.checked=false}refresh()};
   async function run(cmd){
     if(submit.disabled)return;
     const user=name.value.trim(),password=pw.value;
@@ -114,12 +119,14 @@ async function setup(){
     if(!local&&cmd==='register'&&password.length<6){msg.textContent='注册密码至少 6 位。';return}
     if(!password&&!['reset','resume','resend'].includes(cmd)){msg.textContent='请输入密码。';return}
     if(cmd==='change'&&el('next').value!==el('again').value){msg.textContent='两次输入的新密码不一致。';return}
+    const displayName=!local&&['login','register','resume'].includes(cmd)?username.value.trim():'';
+    if(cmd==='register'&&!local&&!displayName){msg.textContent='请填写用户名。';return}
     submit.disabled=el('toggle').disabled=true;
-    for(const input of [name,pw,remember,auto,account])input.disabled=true;
+    for(const input of [name,username,pw,remember,auto,account])input.disabled=true;
     msg.textContent=cmd==='resume'?'正在恢复登录…':'正在处理…';
     try{
       const reply=api.submit(cmd,user,cmd==='reset'?'':password,{
-        account:account.checked,remember:remember.checked,auto:auto.checked,
+        displayName,account:account.checked,remember:remember.checked,auto:auto.checked,
         next:cmd==='change'?el('next').value:undefined
       });
       pw.value=el('next').value=el('again').value='';
@@ -128,7 +135,7 @@ async function setup(){
       if(cmd==='register'&&!local&&result?.registered){
         remember.checked=auto.checked=false;
         verification(true);
-        el('verifyStatus').textContent=result.mailSent?'验证邮件已发送。没收到请检查垃圾邮件，10 分钟内可直接重发。':'验证邮件发送失败，请点击重发验证邮件。';
+        el('verifyStatus').textContent=(result.profileSaved===false?'用户名未保存，登录时请补填。':'')+(result.mailSent?'验证邮件已发送。没收到请检查垃圾邮件，10 分钟内可直接重发。':'验证邮件发送失败，请点击重发验证邮件。');
       }else if(result?.ok&&cmd==='change'){
         saved={};remember.checked=auto.checked=false;action='login';render();
         msg.textContent='密码已修改，请用新密码登录。';
@@ -138,7 +145,7 @@ async function setup(){
       }
     }catch{msg.textContent='无法连接登录窗口，请关闭后重试。'}
     finally{
-      for(const input of [name,pw,remember,auto,account,submit,el('toggle')])input.disabled=false;
+      for(const input of [name,username,pw,remember,auto,account,submit,el('toggle')])input.disabled=false;
     }
   }
   for(const [id,cmd] of Object.entries({reset:'reset',resend:'resend',legacy:'localLogin'}))

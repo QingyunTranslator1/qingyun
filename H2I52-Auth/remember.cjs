@@ -39,7 +39,7 @@ function vault(base,projectId,storage){
     const user=await api.lookup(session.idToken);
     if(!user.verified||user.disabled||user.uid!==saved.uid||user.email.toLowerCase()!==email)
       throw Error('身份验证失败，请重新输入密码。');
-    return {session,uid:user.uid};
+    return {session,uid:user.uid,displayName:user.displayName||''};
   }
   return {save,summary,resume,clear:()=>forget(base)};
 }

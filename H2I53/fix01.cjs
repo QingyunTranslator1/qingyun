@@ -27,6 +27,7 @@ function fix01(root,patch) {
     verify:(id:string,contents:Electron.WebContents,db:MainSQL)=>void;
     confirm:(contents:Electron.WebContents,aci:unknown,registered:boolean,self?:boolean)=>boolean;
     assertAllowed:(id:string)=>void;
+    owns:(id:string,contents:Electron.WebContents,aci:unknown)=>boolean;
     denied:(id:string)=>boolean;
     stop:(contents:Electron.WebContents)=>Promise<void>;
   };
@@ -57,7 +58,14 @@ const qingyunSignalProfiles = qingyunProfileRegistry.list();`],
     await qyGuard.inspect(profile.id,activeSql);`],
     ["    const accountSession = viewContents.session;",`    const accountSession = viewContents.session;
     qyGuard.bind(profile,viewContents,activeSql);
-    qy53.watchSignal(profile.id,viewContents);
+    qy53.watchSignal(profile.id,viewContents,(aci:unknown)=>{
+      if (!qyGuard.owns(profile.id,viewContents,aci)) return false;
+      const binding=qingyunAccountBindingsById.get(profile.id);
+      const route=qingyunSqlRouter.resolveEntry(viewContents.id);
+      return binding?.webContentsId===viewContents.id && binding.session===viewContents.session &&
+        binding.sql===activeSql && route.accountId===profile.id && route.sql===activeSql &&
+        qingyunRuntimeRegistry.getRuntime(profile.id)?.view.webContents===viewContents;
+    });
     viewContents.once('destroyed',()=>qyGuard.unbind(profile.id,viewContents));`],
     ['    await safeLoadURL(view, signalUrl);',`    await safeLoadURL(view, signalUrl);
     qyGuard.assertAllowed(profile.id);`],

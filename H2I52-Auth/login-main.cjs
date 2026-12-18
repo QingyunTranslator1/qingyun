@@ -6,8 +6,8 @@ const {loadMode,createIdentityService}=require('./identity.cjs');
 const {finishLogin}=require('./handoff.cjs');
 exports.openLogin=function openLogin(base,nonce,transferKey) {
   const config=loadMode(__dirname);
-  let session,uid,busy=false;
-  const auth=createIdentityService({base,config,onSession:(s,id)=>{session=s;uid=id}});
+  let session,uid,displayName,busy=false;
+  const auth=createIdentityService({base,config,onSession:(s,id,profile)=>{session=s;uid=id;displayName=profile}});
   const local=createIdentityService({base,config:{mode:'local'}});
   const url=pathToFileURL(path.join(__dirname,'auth.html')).href;
   let finished=false;
@@ -45,8 +45,9 @@ exports.openLogin=function openLogin(base,nonce,transferKey) {
           return {ok:true};
         }
         if(cloud&&action==='register'){
-          const r=await api.register(email,password);
-          return {ok:false,registered:true,mailSent:r.mailSent,message:r.mailSent?'注册成功，请点击邮箱验证链接后登录。':'注册成功，验证邮件发送失败，请点击重发验证。'};
+          if(!options.displayName?.trim())throw Error('请填写用户名。');
+          const r=await api.register(email,password,options.displayName);
+          return {ok:false,registered:true,profileSaved:r.profileSaved,mailSent:r.mailSent,message:r.mailSent?'注册成功，请点击邮箱验证链接后登录。':'注册成功，验证邮件发送失败，请点击重发验证。'};
         }
         if(config.mode==='firebase'&&['reset','resend'].includes(action)){
           if(action==='reset')await api.resetPassword(name);
@@ -55,13 +56,19 @@ exports.openLogin=function openLogin(base,nonce,transferKey) {
         }
         let identity;
         if(cloud&&action==='resume'){
-          ({session,uid}=await vault.resume(api,email));
+          ({session,uid,displayName}=await vault.resume(api,email));
           identity={mode:'firebase',key:require('./cloud-workspace.cjs').scopeHash(config.projectId,uid),label:email};
         }else identity=action==='localLogin'?await local.submit('login',name,password):await auth.submit(action,name,password);
         if (!allowed(event)) return {ok:false};
         if(identity.mode==='firebase'){
+          const resolved=await require('./username.cjs').resolveName({
+            api,email,uid,session,displayName,requested:options.displayName
+          });
+          if(!allowed(event))return {ok:false};
+          identity={...identity,label:resolved.label};
+          session=resolved.session;
           const sealed=require('./transfer.cjs').seal(transferKey,nonce,identity,session);
-          vault.save(identity.label,uid,session.refreshToken,options);
+          vault.save(email,uid,session.refreshToken,options);
           finishLogin(base,nonce,identity,sealed);
           transferKey=session=null;
         }else {if(cloud)vault.clear();finishLogin(base,nonce,identity)}
@@ -70,7 +77,7 @@ exports.openLogin=function openLogin(base,nonce,transferKey) {
         setImmediate(()=>app.exit(0));
         return {ok:true};
       } catch (error) {
-        if(action==='resume'){
+        if(action==='resume'&&!options.displayName){
           try{vault.clear()}catch{}
           return {ok:false,message:'无法恢复登录，请检查网络并重新输入密码。'};
         }

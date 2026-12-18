@@ -167,7 +167,14 @@ function createGuard({ipc, changed, timeout=30000}) {
       }
     }
   }
-  return {retire,scan,busy:()=>scanning,bind,unbind,inspect,verify,assertAllowed,confirm,stop,
+  // Read-only check. An activity event must never claim a new identity.
+  function owns(id,contents,aci){
+    const row=routes.get(id);
+    const who=compact(aci);
+    return Boolean(who&&who===identities.get(id)&&row?.contents===contents&&
+      !contents.isDestroyed()&&!blocked.has(id)&&states.get(id)!=='UNLINKED');
+  }
+  return {owns,retire,scan,busy:()=>scanning,bind,unbind,inspect,verify,assertAllowed,confirm,stop,
     denied:id=>blocked.has(id), status:id=>states.get(id)};
 }
 module.exports={createGuard};

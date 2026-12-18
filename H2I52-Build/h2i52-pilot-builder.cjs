@@ -8,7 +8,8 @@ if (!Array.isArray(base.files) || !base.win || !base.directories) {
 
 module.exports = {
   ...base,
-  productName: '青云翻译器 H2I.56 Fix08 统一控制中心测试',
+  appId: 'com.qingyun.translator.desktop',
+  productName: '青云翻译器',
   directories: {
     ...base.directories,
     output: 'qingyun-h2i56-unified-ui-output',
@@ -21,6 +22,7 @@ module.exports = {
   extraMetadata: {
     ...base.extraMetadata,
     main: 'qingyun-shell/employee/bootstrap.cjs',
-    productName: '青云翻译器 H2I.56 Fix08 统一控制中心测试',
+    description: '青云翻译器',
+    productName: '青云翻译器',
   },
 };

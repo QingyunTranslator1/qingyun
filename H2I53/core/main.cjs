@@ -11,7 +11,7 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
   let shell;
   let registered=false;
   const bindings=new WeakMap();
-  function watchSignal(id,contents){bindings.set(contents,id);}
+  function watchSignal(id,contents,owns){bindings.set(contents,{id,owns});}
   const activity=createActivity({
     directory:path.join(app.getPath('appData'),'qy55','cards'),storage:safeStorage,locked,accounts,
     changed:()=>{if(shell&&!shell.isDestroyed())shell.send('qy56:activity-changed')},
@@ -21,11 +21,13 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
     try{
       const {sender,senderFrame}=event;
       if(locked()||sender.isDestroyed()||!senderFrame||senderFrame!==sender.mainFrame)return;
-      const id=bindings.get(sender);
-      if(id){
+      const route=bindings.get(sender);
+      if(route){
         const url=new URL(senderFrame.url);
-        if(sender.getURL()===senderFrame.url&&url.protocol==='file:'&&url.pathname.endsWith('/background.html'))
-          activity.report('signal',id,sender,data);
+        if(sender.getURL()!==senderFrame.url||url.protocol!=='file:'||
+           !url.pathname.endsWith('/background.html')||!route.owns(data?.accountAci))return false;
+        activity.report('signal',route.id,sender,{profile:data.profile,unread:data.unread,fresh:data.incoming===true});
+        return true;
       }else{
         const wa=web.identify(event);
         if(wa)activity.report('whatsapp',wa,sender,data);
@@ -143,6 +145,10 @@ function install({ipcMain,safeStorage,app},locked,trustedShell,active,accounts=(
       const id=web.identify(event);
       if(!id) return {error:true};
       if(request.action==='state') return waState(id);
+      if(request.action==='ownAvatar'){
+        const url=await web.ownAvatar(id,request);
+        return web.identify(event)===id&&web.shown(id)?url:null;
+      }
       const sending=request.action==='confirm'||request.direction==='draft';
       const current=()=>request.revision===revision && web.identify(event)===id &&
         web.shown(id) && (!sending||web.focused(id));

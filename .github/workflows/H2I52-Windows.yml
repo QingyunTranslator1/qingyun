@@ -1,4 +1,4 @@
-name: Qingyun H2I.56 Fix08 | Windows x64
+name: Qingyun H2I.56 Fix09 | Windows x64
 on:
   push:
     branches: [h2i56]
@@ -150,7 +150,7 @@ jobs:
           echo 'H2I50_WHATSAPP_V089_STABLE_SOURCE_UNCHANGED=true'
           echo 'H2I50_SIGNAL_PROFILE_NAME_PHONE_AND_AVATAR_SYNC_ENABLED=true'
 
-      - name: Verify H2I.56 Fix08 offline regressions and install workspace
+      - name: Verify H2I.56 Fix09 offline regressions and install workspace
         shell: bash
         run: |
           set -euo pipefail
@@ -242,7 +242,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm exec install-electron
 
-      - name: Generate, typecheck, and build the H2I.56 Fix08 unified control-center renderer
+      - name: Generate, typecheck, and build the H2I.56 Fix09 unified control-center renderer
         working-directory: signal-upstream
         shell: bash
         timeout-minutes: 18
@@ -269,7 +269,7 @@ jobs:
           test -s h2i52-pilot-builder.cjs
           echo 'H2I52_PINNED_SIGNAL_AND_UNIFIED_CONTROL_CENTER_COMPILED=true'
 
-      - name: Package unsigned unpacked Windows x64 H2I.56 Fix08 unified control-center pilot
+      - name: Package unsigned unpacked Windows x64 H2I.56 Fix09 unified control-center pilot
         working-directory: signal-upstream
         shell: pwsh
         timeout-minutes: 18
@@ -298,13 +298,13 @@ jobs:
             throw 'H2I52_UNSIGNED_RESOURCE_EDIT_CONFIGURATION_MISSING'
           }
           $metadata = (Get-Item -LiteralPath $exe).VersionInfo
-          if ($metadata.ProductName -notmatch '青云翻译器') { throw 'H2I52_EXE_PRODUCTNAME_NOT_QINGYUN' }
+          if ($metadata.ProductName -ne '青云翻译器') { throw 'H2I52_EXE_PRODUCTNAME_NOT_QINGYUN' }
           if ($metadata.FileDescription -match 'Signal' -or $metadata.ProductName -match 'Signal') { throw 'H2I52_EXE_STILL_HAS_SIGNAL_BRANDING' }
           Write-Host ('H2I49_EXE_PRODUCTNAME=' + $metadata.ProductName)
           Write-Host 'H2I49_QINGYUN_WINDOWS_EXECUTABLE_RESOURCES_EMBEDDED=true'
           Write-Host 'H2I52_UNSIGNED_WINDOWS_UNIFIED_UI_PILOT_PACKAGED=true'
 
-      - name: Smoke H2I.56 Fix08 host and four isolated original Signal accounts with network blocked
+      - name: Smoke H2I.56 Fix09 host and four isolated original Signal accounts with network blocked
         working-directory: signal-upstream
         shell: pwsh
         timeout-minutes: 12
@@ -399,7 +399,7 @@ jobs:
           $out = Join-Path $env:GITHUB_WORKSPACE 'signal-upstream/qingyun-h2i56-unified-ui-output/win-unpacked/resources'
           & ./qingyun-lab/H2I52-Build/prepare-whisper.ps1 -ProjectRoot $out
 
-      - name: Create portable Windows H2I.56 Fix08 unified UI test ZIP and SHA-256
+      - name: Create portable Windows H2I.56 Fix09 unified UI test ZIP and SHA-256
         if: success()
         working-directory: signal-upstream
         shell: pwsh
@@ -422,11 +422,11 @@ jobs:
           }
           $exeHash = (Get-FileHash -LiteralPath $stagedExe -Algorithm SHA256).Hash
           $readme = @'
-          青云翻译器 H2I.56 Fix08 Windows x64 统一控制中心测试包
+          青云翻译器 H2I.56 Fix09 Windows x64 统一控制中心测试包
 
           类型：未签名、免安装、ZIP 解压运行
           程序：QingyunTranslator-H2I56-UnifiedUI.exe
-          构建来源：GitHub Actions H2I.56 Fix08 unified WhatsApp and Signal UI workflow
+          构建来源：GitHub Actions H2I.56 Fix09 unified WhatsApp and Signal UI workflow
           源码提交：__BUILD_SHA__
 
           重要：这是内部测试包，不是正式员工发布版。
@@ -437,7 +437,7 @@ jobs:
           - 使用右上角“退出登录”切换员工。关闭主窗口可能仅最小化到托盘。
           - 检查同一员工重新登录后的分组、账号与历史。不同员工不可见彼此账号。
 
-          H2I.56 Fix08 界面：
+          H2I.56 Fix09 界面：
           - 在系统设置的显示设置中为两个平台分别调整译文文字颜色、字号和底色。工作台主题色共用。
           操作前完全退出并复制备份 %APPDATA%\QingyunEmployees。重新登录或删除会升级账号索引，旧版无法读取新格式。
           停止全部 Signal 账号后点击卡片 ⋮。重新登录保留原目录，点击启动获取二维码。删除移入本机回收站，不解除手机关联。
@@ -493,11 +493,11 @@ jobs:
           Write-Host ('H2I52_TEST_PACKAGE_BYTES=' + (Get-Item -LiteralPath $zip).Length)
           Write-Host ('H2I52_TEST_PACKAGE_SHA256=' + $zipHash)
 
-      - name: Upload Windows H2I.56 Fix08 unified UI test package
+      - name: Upload Windows H2I.56 Fix09 unified UI test package
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: QingyunTranslator-H2I56-Fix08-Windows-x64-UnifiedUI-TEST
+          name: QingyunTranslator-H2I56-Fix09-Windows-x64-UnifiedUI-TEST
           path: |
             signal-upstream/QingyunTranslator-H2I56-Windows-x64-UnifiedUI-TEST.zip
             signal-upstream/QingyunTranslator-H2I56-Windows-x64-UnifiedUI-TEST.zip.sha256

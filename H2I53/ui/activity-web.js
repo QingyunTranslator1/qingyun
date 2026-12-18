@@ -9,7 +9,7 @@
     const list=document.getElementById('pane-side');
     if(!list){
       if(!loggedOut&&document.querySelector('[data-testid="qrcode"],canvas[aria-label*="QR"]')){
-        loggedOut=true;previous=undefined;rows.clear();lastProfile=photo='';
+        loggedOut=true;previous=undefined;rows.clear();lastProfile=photo=panelName=lastStoredName='';largeSaved=false;
         report({unread:0,signedOut:true});
       }
       return;
@@ -31,58 +31,141 @@
     if(previous!==unread||fresh)report({unread,fresh});
     previous=unread;
   }
-  function selfDetails(){
-    if(loggedOut)return;
-    let phoneNumber='',displayName='';
-    // Accept only an own-number phone JID. Never mistake a LID for a phone.
+  // Keep emoji as complete graphemes, including ZWJ families and modifiers.
+  function profileText(node){
+    if(!node)return '';
+    if(node.nodeType===3)return node.nodeValue||'';
+    if(typeof node.value==='string')return node.value;
+    const attr=k=>node.getAttribute?.(k)||'';
+    const glyph=attr('data-plain-text')||attr('alt')||attr('aria-label');
+    if(glyph&&/[\p{Extended_Pictographic}\p{Regional_Indicator}\u20e3]/u.test(glyph)&&
+       (attr('data-plain-text')||node.matches?.('img,image,svg,[role="img"]')))return glyph;
+    if(node.matches?.('button,[role="button"],[data-icon]'))return '';
+    return Array.from(node.childNodes||[],profileText).join('');
+  }
+  const outsideChat=n=>n&&!n.closest('#main,#pane-side,[data-testid*="contact-info"],[data-testid*="conversation-panel"],[role="listitem"],[role="row"]');
+  const raw=n=>String(n?.value||n?.innerText||n?.textContent||'').trim();
+  const visible=n=>outsideChat(n)&&n.getClientRects().length>0;
+  const imageSelector='img,svg image,canvas,[style*="background-image"],[style*="background: url"]';
+  const labelName=/^(?:Your name|Name|姓名|名字|名称|您的姓名|你的姓名|名稱)$/i;
+  const labelPhone=/^(?:Phone number|Mobile number|电话号码|手机号码|手机号|電話號碼)$/i;
+  const heading=/^(?:Profile|Edit (?:your )?profile|编辑个人(?:资料|信息|主页)|我的个人资料|个人资料|個人檔案|編輯個人檔案)$/i;
+  const about=/^(?:About|个人简介|個人簡介|关于|簡介|个人签名|个性签名|资讯)$/i;
+  function avatarIn(panel,min){
+    if(!panel)return;
+    const images=[...(panel.matches(imageSelector)?[panel]:[]),...panel.querySelectorAll(imageSelector)];
+    return images.filter(n=>{
+      if(!visible(n)||n.closest('[data-plain-text],[data-testid*="emoji"]'))return false;
+      const r=n.getBoundingClientRect();
+      return r.width>=min&&r.width<=300&&Math.abs(r.width-r.height)<5;
+    }).sort((a,b)=>b.getBoundingClientRect().width-a.getBoundingClientRect().width)[0];
+  }
+  function ownPanel(){
+    const selectors='h1,h2,h3,span,label,p,div,bdi';
+    const labels=Array.from(document.querySelectorAll(selectors))
+      .filter(n=>!n.childElementCount&&labelName.test(n.textContent.trim())&&visible(n));
+    for(const name of labels){
+      let found;
+      for(let el=name.parentElement;el&&el!==document.body;el=el.parentElement){
+        if(el.querySelector('#main,#pane-side,[data-testid*="contact-info"]'))break;
+        const fields=Array.from(el.querySelectorAll(selectors)).filter(n=>!n.childElementCount&&visible(n));
+        const has=pattern=>fields.some(n=>pattern.test(raw(n)));
+        const editable=el.querySelectorAll('[data-icon*="edit"],[data-icon*="pencil"],[aria-label*="Edit" i],[aria-label*="编辑"],[contenteditable="true"]').length;
+        const own=el.matches('[data-testid="profile-panel"],[data-testid="profile-drawer"]')||
+          has(heading)&&(has(labelPhone)||editable>0||has(about))||
+          has(about)&&(editable>=2||has(/^(?:Until I change it|直到我更改|直到我更改为止)$/i))||
+          has(labelPhone)&&has(/^(?:Reserved username|Your username|预留的用户名|保留的用户名)$/i);
+        if(!own)continue;
+        const phone=fields.find(n=>labelPhone.test(raw(n)));
+        const phoneNumber=phone&&fields.slice(fields.indexOf(phone)+1).map(raw)
+          .find(v=>/^\+?[\d ().-]{6,30}$/.test(v));
+        let displayName='';
+        // Look only at the value after the Name label, not About or a phone.
+        const nodes=Array.from(el.querySelectorAll(selectors+',img,svg,[role="img"],[data-plain-text],input,[contenteditable="true"]'));
+        const start=nodes.indexOf(name);
+        for(const n of nodes.slice(start+1)){
+          if(!visible(n))continue;
+          const v=profileText(n).replace(/[\u200b\ufeff]/g,'').trim();
+          if(!v)continue;
+          if(labelPhone.test(v)||about.test(v)||/^(?:username|预留的用户名|用户名)$/i.test(v))break;
+          if(v.length<=128&&!/[\n\r]/.test(v)&&!labelName.test(v)&&!/^(?:Edit|编辑|修改)$/i.test(v)){
+            displayName=v;
+            break;
+          }
+        }
+        const image=avatarIn(el,64);
+        found={displayName:displayName||found?.displayName,phoneNumber:phoneNumber||found?.phoneNumber,image};
+        if(image)break;
+      }
+      if(found)return found;
+    }
+    return {};
+  }
+  let busy=false,largeSaved=false,panelName='',lastStoredName='';
+  async function selfDetails(){
+    if(loggedOut||busy)return;
+    busy=true;
     try{
-      const own=localStorage.getItem('last-wid-md')||'';
-      const match=own.match(/^"?(\d{5,15})(?::\d+)?@(?:c\.us|s\.whatsapp\.net)"?$/);
-      if(match){
-        phoneNumber='+'+match[1];
+      let phoneNumber='',displayName='';
+      // The self nickname remains available on builds that use a LID.
+      try{
+        const own=localStorage.getItem('last-wid-md')||'';
+        const match=own.match(/^"?(\d{5,15})(?::\d+)?@(?:c\.us|s\.whatsapp\.net)"?$/);
+        if(match)phoneNumber='+'+match[1];
         const name=localStorage.getItem('pushname');
-        if(name)displayName=JSON.parse(name);
+        if(name){
+          let parsed;
+          try{parsed=JSON.parse(name)}catch{parsed=name}
+          if(typeof parsed==='string')displayName=parsed;
+        }
+      }catch{}
+      const own=ownPanel();
+      if(own.phoneNumber)phoneNumber=own.phoneNumber;
+      if(displayName!==lastStoredName){
+        lastStoredName=displayName;
+        panelName='';
       }
-    }catch{}
-    const outsideChat=n=>n&&!n.closest('#main,#pane-side,[data-testid*="contact-info"],[role="listitem"]');
-    const raw=n=>String(n?.value||n?.innerText||n?.textContent||'').trim();
-    const ownButton=document.querySelector('[data-testid="menu-bar-profile"] img,[aria-label="Profile"] img,[aria-label="个人资料"] img,[data-testid="menu-bar-profile-photo"] img');
-    let img=outsideChat(ownButton)?ownButton:null;
-    // On newer versions name and number are shown in Edit profile.
-    const labels=Array.from(document.querySelectorAll('h1,h2,span,div[dir="auto"]'))
-      .filter(n=>!n.childElementCount&&outsideChat(n)&&n.getClientRects().length);
-    const heading=labels.find(n=>/^(?:Edit (?:your )?profile|编辑个人(?:资料|信息|主页)|我的个人资料|編輯個人檔案)$/i.test(raw(n)));
-    if(heading){
-      for(let panel=heading.parentElement;panel&&panel!==document.body;panel=panel.parentElement){
-        if(panel.querySelector('#main,#pane-side'))break;
-        const fields=labels.filter(n=>panel.contains(n));
-        const name=fields.find(n=>/^(?:Your name|Name|姓名|名字|您的姓名|你的姓名)$/i.test(raw(n)));
-        const phone=fields.find(n=>/^(?:Phone number|Mobile number|电话号码|手机号码|手机号|電話號碼)$/i.test(raw(n)));
-        if(!name||!phone)continue;
-        const ownPhone=fields.slice(fields.indexOf(phone)+1).map(raw).find(v=>/^\+?[\d ().-]{6,30}$/.test(v));
-        const ownName=panel.querySelector('[data-testid="profile-name"],[data-testid="profile-name-input"],[contenteditable="true"]');
-        const line=fields[fields.indexOf(name)+1];
-        if(ownPhone)phoneNumber=ownPhone;
-        if(ownName)displayName=raw(ownName);
-        else if(line&&line!==phone&&raw(line).length<=80)displayName=raw(line);
-        img=panel.querySelector('img:not([alt])')||img;
-        break;
+      if(own.displayName)panelName=own.displayName;
+      if(panelName)displayName=panelName;
+      const stamp=JSON.stringify([displayName,phoneNumber]);
+      if(stamp!==lastProfile){
+        report({profile:{displayName,phoneNumber}});
+        lastProfile=stamp;
       }
-    }
-    const stamp=JSON.stringify([displayName,phoneNumber]);
-    if(stamp!==lastProfile){
-      report({profile:{displayName,phoneNumber}});
-      lastProfile=stamp;photo='';
-    }
-    if(!img||!img.complete||img.naturalWidth<24||photo===img.src)return;
-    try{
-      const canvas=document.createElement('canvas');
-      canvas.width=canvas.height=88;
-      canvas.getContext('2d').drawImage(img,0,0,88,88);
-      report({profile:{avatarDataUrl:canvas.toDataURL('image/jpeg',0.84)}});
-      photo=img.src;
-    }catch{}
+      const button=Array.from(document.querySelectorAll('[data-testid="menu-bar-profile"],[data-testid="menu-bar-profile-photo"],[aria-label="Profile" i],[aria-label="个人资料"],[aria-label="个人主页"],[title="Profile" i],[title="个人资料"],[data-icon="profile"]'))
+        .find(visible);
+      const img=own.image||avatarIn(button?.closest('button,[role="button"]')||button,24);
+      if(!img||(!own.image&&largeSaved)||img.complete===false)return;
+      const source=()=>img.currentSrc||(typeof img.src==='string'&&img.src)||img.getAttribute('href')||img.style?.backgroundImage;
+      const key=source()||img;
+      if(photo&&photo===key)return;
+      const rect=img.getBoundingClientRect();
+      let avatarDataUrl;
+      try{
+        const canvas=document.createElement('canvas');
+        canvas.width=canvas.height=88;
+        canvas.getContext('2d').drawImage(img,0,0,88,88);
+        avatarDataUrl=canvas.toDataURL('image/jpeg',0.84);
+      }catch{
+        // A cross-origin image or CSS background can only be read from a
+        // verified, visible self-photo rectangle. Never capture a chat view.
+        const x=Math.round(rect.left),y=Math.round(rect.top),size=Math.floor(Math.min(rect.width,rect.height));
+        const stillHere=()=>{
+          const hit=document.elementFromPoint(x+size/2,y+size/2);
+          const current=img.getBoundingClientRect();
+          return img.isConnected&&outsideChat(img)&&hit&&(hit===img||img.contains(hit)||hit.contains(img))&&
+            Math.abs(current.left-x)<2&&Math.abs(current.top-y)<2&&(source()||img)===key;
+        };
+        if(!stillHere()||document.hidden)return;
+        avatarDataUrl=await ipcRenderer.invoke('qy55:web',{action:'ownAvatar',x,y,size});
+        if(!stillHere()||loggedOut||typeof avatarDataUrl!=='string')return;
+      }
+      if(!avatarDataUrl?.startsWith('data:image/jpeg;base64,')||avatarDataUrl.length>24000)return;
+      report({profile:{avatarDataUrl}});
+      photo=key;
+      largeSaved=!!own.image;
+    }finally{busy=false}
   }
   setInterval(observeUnread,950);
-  setInterval(selfDetails,3500);
+  setInterval(()=>void selfDetails().catch(()=>{}),2000);
 }

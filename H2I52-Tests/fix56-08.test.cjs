@@ -73,7 +73,9 @@ test('Fix08 account badges are isolated, startup silent, new alerts coalesced, l
   const signal=data=>activity.report('signal','same',b,data);
   wa({unread:5});signal({unread:0});
   assert.equal(out.length,0);
-  wa({unread:6});wa({unread:7});signal({unread:1});signal({fresh:true});
+  wa({unread:6});wa({unread:7});signal({unread:1});
+  assert.equal(out.length,1);
+  signal({fresh:true});
   assert.deepEqual(out,[['whatsapp','whatsapp'],['signal','signal']]);
   assert.deepEqual(activity.snapshot().map(x=>x.unread),[7,1]);
   wa({unread:0});
@@ -122,18 +124,26 @@ test('Fix08 WhatsApp title, repeated messages in one chat and clear',()=>{
   amount=0;document.title='WhatsApp';sample();
   assert.deepEqual(sent.map(x=>[x.unread,x.fresh]),[[0,false],[1,false],[1,true],[0,false]]);
 });
-test('Fix08 Signal uses self selector and native unread counts without IPC chat data',()=>{
+test('Signal uses self selector and native unread counts without IPC chat data',async()=>{
   const sent=[],events={};
   let sample,unreadCount=2;
   const window={reduxStore:{getState:()=>({app:{hasInitialLoadCompleted:true}})},
     setInterval:fn=>{sample=fn;},addEventListener:(type,fn)=>{events[type]=fn;}};
   vm.runInNewContext(stripTypeScriptTypes(fs.readFileSync(path.join(__dirname,'../H2I53/ui/activity-signal.ts'),'utf8')),{
-    window,qyOwnAccount:()=>({id:'private',isMe:true,e164:'+12025550101',profileName:'Example'}),
+    window,CustomEvent,Registration:{isDone:()=>true},itemStorage:{user:{getAci:()=>'self'}},
+    ReadStatus:{Unread:1},qyMessageById:async id=>({attributes:{id,type:'incoming',conversationId:'correct',readStatus:1}}),
+    qyOwnAccount:()=>({id:'private',serviceId:'self',isMe:true,e164:'+12025550101',profileName:'Example'}),
     qyUnreadStats:()=>({unreadCount}),ipcRenderer:{invoke:async(_,data)=>sent.push(data)}
   });
   sample();sample();unreadCount=0;sample();
   events['qy56-signal-message']({body:'private'});
-  assert.deepEqual(JSON.parse(JSON.stringify(sent)),[{unread:2},{profile:{displayName:'Example',phoneNumber:'+12025550101'}},{unread:0},{fresh:true}]);
+  for(const conversationId of ['other','correct','correct']){
+    events['qy56-signal-message'](new CustomEvent('qy56-signal-message',{detail:{messageId:'private',conversationId}}));
+    await new Promise(setImmediate);
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(sent)),[{accountAci:'self',unread:2},
+    {accountAci:'self',profile:{displayName:'Example',phoneNumber:'+12025550101'}},
+    {accountAci:'self',unread:0},{accountAci:'self',incoming:true}]);
 });
 test('Fix08 WhatsApp verifies actual Lexical paragraphs despite doubled innerText and refuses a truncated paste',async()=>{
   const events={},sent=[],requests=[];

@@ -95,6 +95,7 @@ test('cloud signup switches to verification and returns to login without keeping
   assert.equal(el('title').textContent,'注册青云账号');
   assert.equal(el('choices').hidden,true);
   el('name').value='sample@example.org';
+  el('username').value='Demo';
   el('password').value='123456';
   await el('form').onsubmit({preventDefault(){}});
   assert.equal(el('form').hidden,true);

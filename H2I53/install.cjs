@@ -24,13 +24,18 @@ function install(root) {
   fs.appendFileSync(path.join(root,'qingyun-shell','translate','web-preload.cjs'),
     "\nif(process.isMainFrame && location.origin==='https://web.whatsapp.com'){\n"+
     require('node:module').stripTypeScriptTypes(voice)+'\n'+webVoice+'\n'+waActivity+'\n}\n');
+  patch('app/startup_config.main.ts',[
+    ["export const AUMID = 'com.qingyun.translator';","export const AUMID = 'com.qingyun.translator.desktop';"]
+  ]);
   patch('app/main.main.ts',[
+    ["if (!app.isDefaultProtocolClient('sgnl')) {\n  log.info('setting signal as the default app for the sgnl url scheme');\n  app.setAsDefaultProtocolClient('sgnl');\n} else {\n  log.info(\n    'signal is already registered as the default app for the sgnl url scheme.'\n  );\n}\n","// Leave the default Signal message-link handler with standalone Signal.\n"],
+    ["appId: 'com.qingyun.translator',","appId: 'com.qingyun.translator.desktop',"],
     ['统一工作台 H2I.52 Fix01','统一工作台 H2I.53'],
     ['function qingyunTrustedShell(',`const qy53 = (require(join(rootDir, 'qingyun-shell','translate','main.cjs')) as {
   install: (env: unknown, locked: () => boolean,
     shell: (event: Electron.IpcMainInvokeEvent) => boolean,
     active: () => {id:string;view:WebContentsView}|undefined, accounts:()=>unknown
-  ) => { watchSignal:(id:string,contents:Electron.WebContents)=>void; notify: (contents:Electron.WebContents, off?:boolean) => void };
+  ) => { watchSignal:(id:string,contents:Electron.WebContents,owns:(aci:unknown)=>boolean)=>void; notify: (contents:Electron.WebContents, off?:boolean) => void };
 }).install({ipcMain:ipc,app,safeStorage},()=>qy52Session.locked(),qingyunTrustedShell,()=>{
   const id=qingyunSignalAccountId;
   const view=qingyunSignalView;
@@ -46,6 +51,7 @@ function qingyunTrustedShell(`],
   ]);
   patch('ts/background.preload.ts',[
     ["import { ipcRenderer } from 'electron';",`import { ipcRenderer } from 'electron';
+import { getMessageById as qyMessageById } from './messages/getMessageById.dom.ts';
 import { getMe as qyOwnAccount, getAllConversationsUnreadStats as qyUnreadStats } from './state/selectors/conversations.dom.ts';
 import { qy53Connect, qy53State } from './qy53.dom.tsx';`],
     ['window.startApp = startApp;',`qy53Connect(req=>ipcRenderer.invoke('qy53:signal',req));
@@ -56,8 +62,14 @@ window.startApp = startApp;`]
   ]);
   // Forward the native message signal without the notification payload.
   patch('ts/services/notifications.dom.ts',[
+    ['    this.#queuedNotification = notificationData;',`    if (OS.isWindows() && notificationData.type === NotificationType.Message &&
+        this.isEnabled && this.getNotificationSetting() !== NotificationSetting.Off) {
+      const {messageId,conversationId} = notificationData;
+      window.dispatchEvent(new CustomEvent('qy56-signal-message', {detail:{messageId,conversationId}}));
+    }
+    this.#queuedNotification = notificationData;`],
     ['      const token = this._createToken({',`      if (type === NotificationType.Message) {
-        window.dispatchEvent(new Event('qy56-signal-message'));
+        // Only verified local incoming messages can produce a Qingyun toast.
         return;
       }
       const token = this._createToken({`]
