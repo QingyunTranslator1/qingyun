@@ -22,7 +22,7 @@ test('UI preview keeps live translation controls inside system settings only',()
 test('UI preview removes duplicate footer and rail settings while retaining top settings action',()=>{
   const html=fs.readFileSync(path.join(root,'H2I52-Workspace/index.html'),'utf8');
   const css=fs.readFileSync(path.join(root,'H2I52-Workspace/style.css'),'utf8');
-  assert.match(html,/#qy-settings/);
+  assert.match(html,/id="qy-settings"/);
   assert.match(css,/\.app-rail \[data-settings\], \.panel-footer \{ display:none !important; \}/);
 });
 test('display preferences persist one of light dark or system without changing platform bubble fields',()=>{
