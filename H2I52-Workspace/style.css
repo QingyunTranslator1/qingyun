@@ -348,3 +348,95 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 #employee-name,.account-avatar,.account-display-name,#own-name {font-family:"Segoe UI","Microsoft YaHei","Segoe UI Emoji",sans-serif}
 .account-avatar-image {min-width:0;min-height:0;display:block;border-radius:50%}
 #own-pick {width:100%;height:34px;margin-bottom:8px;font-size:12px}
+
+
+/* H2I.56 UI preview: preserve all workspace controls; simplify repeated chrome. */
+.app-rail [data-settings], .panel-footer { display:none !important; }
+.appearance-mode { margin: 2px 0 18px; }
+.appearance-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin-top:10px; }
+.appearance-options button {
+  min-height:40px; border:1px solid #dfe2ec; border-radius:10px;
+  background:#fff; color:#555b70; font-size:12px; font-weight:650;
+}
+.appearance-options button span { margin-right:4px; font-size:15px; }
+.appearance-options button[aria-pressed="true"] {
+  border:1.5px solid var(--accent); color:var(--accent-ink);
+  background:color-mix(in srgb,var(--accent) 8%,white);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 8%,transparent);
+}
+:root[data-theme="dark"] { color-scheme:dark; background:#171923; color:#e8eaf2; }
+:root[data-theme="dark"] body { background:#171923; color:#e8eaf2; }
+:root[data-theme="dark"] .topbar,
+:root[data-theme="dark"] .account-panel,
+:root[data-theme="dark"] .editor-dialog,
+:root[data-theme="dark"] .color-control { background:#222633; color:#e8eaf2; border-color:#343b4c; }
+:root[data-theme="dark"] .global-quota-toolbar { background:#1d2230; border-color:#343b4c; }
+:root[data-theme="dark"] .app-rail { background:#1c2130; border-color:#343b4c; }
+:root[data-theme="dark"] .workspace { background:#191e2a; }
+:root[data-theme="dark"] .workspace-empty h2,
+:root[data-theme="dark"] .account-details strong,
+:root[data-theme="dark"] .search-box input,
+:root[data-theme="dark"] .editor-dialog input,
+:root[data-theme="dark"] .editor-dialog select { color:#edf0f7; }
+:root[data-theme="dark"] .account-card { background:#252b39; border-color:#394154; }
+:root[data-theme="dark"] .account-card:hover { background:#2b3242; }
+:root[data-theme="dark"] .account-card[data-selected="true"] { background:#332d50; border-color:var(--accent); }
+:root[data-theme="dark"] .search-box,
+:root[data-theme="dark"] .group-heading,
+:root[data-theme="dark"] .secondary-button,
+:root[data-theme="dark"] .global-quota-actions button,
+:root[data-theme="dark"] .prefs-switch,
+:root[data-theme="dark"] .appearance-options button,
+:root[data-theme="dark"] #size-value,
+:root[data-theme="dark"] #prefs-close { background:#2b3242; color:#e2e6f0; border-color:#414a5e; }
+:root[data-theme="dark"] .group-name,
+:root[data-theme="dark"] .group-count,
+:root[data-theme="dark"] .account-details small,
+:root[data-theme="dark"] .panel-heading p,
+:root[data-theme="dark"] .tagline,
+:root[data-theme="dark"] .workspace-empty p { color:#aab2c3; }
+:root[data-theme="dark"] .prefs-switch button[aria-pressed="true"] { background:#3a4052; color:#fff; }
+:root[data-theme="dark"] #chat-preview { background:#1b2230; }
+:root[data-theme="dark"] .preview-card { background:#2b3242; color:#edf0f7; }
+:root[data-theme="dark"] #sample-text { color:#edf0f7; }
+:root[data-theme="dark"] .editor-dialog::backdrop { background:rgba(0,0,0,.58); }
+:root[data-theme="dark"] .color-control input[type="text"] { background:transparent; color:#edf0f7; }
+@media (prefers-color-scheme:dark) {
+  :root[data-theme="system"] { color-scheme:dark; background:#171923; color:#e8eaf2; }
+  :root[data-theme="system"] body { background:#171923; color:#e8eaf2; }
+  :root[data-theme="system"] .topbar,
+  :root[data-theme="system"] .account-panel,
+  :root[data-theme="system"] .editor-dialog,
+  :root[data-theme="system"] .color-control { background:#222633; color:#e8eaf2; border-color:#343b4c; }
+  :root[data-theme="system"] .global-quota-toolbar { background:#1d2230; border-color:#343b4c; }
+  :root[data-theme="system"] .app-rail { background:#1c2130; border-color:#343b4c; }
+  :root[data-theme="system"] .workspace { background:#191e2a; }
+  :root[data-theme="system"] .workspace-empty h2,
+  :root[data-theme="system"] .account-details strong,
+  :root[data-theme="system"] .search-box input,
+  :root[data-theme="system"] .editor-dialog input,
+  :root[data-theme="system"] .editor-dialog select { color:#edf0f7; }
+  :root[data-theme="system"] .account-card { background:#252b39; border-color:#394154; }
+  :root[data-theme="system"] .account-card:hover { background:#2b3242; }
+  :root[data-theme="system"] .account-card[data-selected="true"] { background:#332d50; border-color:var(--accent); }
+  :root[data-theme="system"] .search-box,
+  :root[data-theme="system"] .group-heading,
+  :root[data-theme="system"] .secondary-button,
+  :root[data-theme="system"] .global-quota-actions button,
+  :root[data-theme="system"] .prefs-switch,
+  :root[data-theme="system"] .appearance-options button,
+  :root[data-theme="system"] #size-value,
+  :root[data-theme="system"] #prefs-close { background:#2b3242; color:#e2e6f0; border-color:#414a5e; }
+  :root[data-theme="system"] .group-name,
+  :root[data-theme="system"] .group-count,
+  :root[data-theme="system"] .account-details small,
+  :root[data-theme="system"] .panel-heading p,
+  :root[data-theme="system"] .tagline,
+  :root[data-theme="system"] .workspace-empty p { color:#aab2c3; }
+  :root[data-theme="system"] .prefs-switch button[aria-pressed="true"] { background:#3a4052; color:#fff; }
+  :root[data-theme="system"] #chat-preview { background:#1b2230; }
+  :root[data-theme="system"] .preview-card { background:#2b3242; color:#edf0f7; }
+  :root[data-theme="system"] #sample-text { color:#edf0f7; }
+  :root[data-theme="system"] .editor-dialog::backdrop { background:rgba(0,0,0,.58); }
+  :root[data-theme="system"] .color-control input[type="text"] { background:transparent; color:#edf0f7; }
+}
